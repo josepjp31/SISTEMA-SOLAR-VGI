@@ -273,4 +273,5 @@ public:
 
 	bool m_inicialitzat = false; // Evita recrear i filtrar textures/objectes si l'escenari ja esta carregat
 	std::unordered_map<CelestialBodyId, Object*> m_objectList;
+
 };

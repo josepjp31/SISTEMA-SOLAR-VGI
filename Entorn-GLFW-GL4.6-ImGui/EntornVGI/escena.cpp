@@ -19,6 +19,66 @@
 #include "escena.h"
 
 // Dibuixa Eixos Coordenades MÃ³n i Reixes, activant un shader propi.
+// Copia matrius i llums del shader Phong al shader de normal mapping (perque tots dos il.luminin igual)
+static void copiaUniformsShader(GLuint src, GLuint dst)
+{
+	auto locs = [&](const char* nom, GLint& ls, GLint& ld) {
+		ls = glGetUniformLocation(src, nom);
+		ld = glGetUniformLocation(dst, nom);
+		return ls >= 0 && ld >= 0;
+		};
+	auto copiaMat4 = [&](const char* nom) {
+		GLint ls, ld; GLfloat m[16];
+		if (!locs(nom, ls, ld)) return;
+		glGetUniformfv(src, ls, m);
+		glProgramUniformMatrix4fv(dst, ld, 1, GL_FALSE, m);
+		};
+	auto copiaF = [&](const char* nom, int n) {	// vecN de floats (n = 1..4)
+		GLint ls, ld; GLfloat v[4];
+		if (!locs(nom, ls, ld)) return;
+		glGetUniformfv(src, ls, v);
+		if (n == 1) glProgramUniform1fv(dst, ld, 1, v);
+		else if (n == 3) glProgramUniform3fv(dst, ld, 1, v);
+		else glProgramUniform4fv(dst, ld, 1, v);
+		};
+	auto copiaI = [&](const char* nom) {		// int / bool
+		GLint ls, ld, v;
+		if (!locs(nom, ls, ld)) return;
+		glGetUniformiv(src, ls, &v);
+		glProgramUniform1i(dst, ld, v);
+		};
+
+	copiaMat4("projectionMatrix");
+	copiaMat4("viewMatrix");
+
+	// normalMatrix (solo la usa el frag para spots): inversa-transpuesta de la vista
+	GLint lsV = glGetUniformLocation(src, "viewMatrix");
+	GLint ldN = glGetUniformLocation(dst, "normalMatrix");
+	if (lsV >= 0 && ldN >= 0) {
+		glm::mat4 V; glGetUniformfv(src, lsV, &V[0][0]);
+		glm::mat4 NM = glm::transpose(glm::inverse(V));
+		glProgramUniformMatrix4fv(dst, ldN, 1, GL_FALSE, &NM[0][0]);
+	}
+
+	copiaF("LightModelAmbient", 4);
+	copiaI("fixedLight");
+
+	char n[64];
+	for (int i = 0; i < 8; i++) {
+		sprintf_s(n, "LightSource[%d].sw_light", i);		copiaI(n);
+		sprintf_s(n, "LightSource[%d].position", i);		copiaF(n, 4);
+		sprintf_s(n, "LightSource[%d].ambient", i);		copiaF(n, 4);
+		sprintf_s(n, "LightSource[%d].diffuse", i);		copiaF(n, 4);
+		sprintf_s(n, "LightSource[%d].specular", i);		copiaF(n, 4);
+		sprintf_s(n, "LightSource[%d].attenuation", i);	copiaF(n, 3);
+		sprintf_s(n, "LightSource[%d].restricted", i);		copiaI(n);
+		sprintf_s(n, "LightSource[%d].spotDirection", i);	copiaF(n, 3);
+		sprintf_s(n, "LightSource[%d].spotCosCutoff", i);	copiaF(n, 1);
+		sprintf_s(n, "LightSource[%d].spotExponent", i);	copiaF(n, 1);
+	}
+}
+
+// Dibuixa Eixos Coordenades Món i Reixes, activant un shader propi.
 void dibuixa_Eixos(GLuint ax_programID, bool eix, GLuint axis_Id, CMask3D reixa, CPunt3D hreixa,
 	glm::mat4 MatriuProjeccio, glm::mat4 MatriuVista)
 {
@@ -36,7 +96,30 @@ void dibuixa_Eixos(GLuint ax_programID, bool eix, GLuint axis_Id, CMask3D reixa,
 	//  Dibuix dels eixos
 	if (eix) draw_Eixos(axis_Id);
 }
+void dibuixa_SkyboxPanorama(GLuint sk_programID,GLuint panoramaTexture,char eix_Polar,glm::mat4 MatriuProjeccio,glm::mat4 MatriuVista)
+{
+	if (!sk_programID || !panoramaTexture ||Get_VAOId(CUBE_SKYBOX) == 0)
+		return;
 
+	glm::mat4 ModelMatrix(1.0f);
+	glDepthFunc(GL_LEQUAL);
+	glDepthMask(GL_FALSE);
+
+	glUseProgram(sk_programID);
+	glUniformMatrix4fv(glGetUniformLocation(sk_programID, "projectionMatrix"),1, GL_FALSE, &MatriuProjeccio[0][0]);
+	glm::mat4 viewSenseTranslacio =glm::mat4(glm::mat3(MatriuVista));
+	glUniformMatrix4fv(glGetUniformLocation(sk_programID, "viewMatrix"),1, GL_FALSE, &viewSenseTranslacio[0][0]);
+
+	ModelMatrix = glm::scale(ModelMatrix, vec3(5000.0f));
+	glUniformMatrix4fv(glGetUniformLocation(sk_programID, "modelMatrix"),1, GL_FALSE, &ModelMatrix[0][0]);
+	// Textura panoramica 2D
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, panoramaTexture);
+	glUniform1i(glGetUniformLocation(sk_programID, "panorama"),0);
+	drawCubeSkybox();
+	glDepthMask(GL_TRUE);
+	glDepthFunc(GL_LESS);
+}
 // Dibuixa Skybox en forma de Cub, activant un shader propi.
 void dibuixa_Skybox(GLuint sk_programID, GLuint cmTexture, char eix_Polar, glm::mat4 MatriuProjeccio, glm::mat4 MatriuVista)
 {
@@ -116,7 +199,8 @@ void dibuixa_EscenaGL(GLuint sh_programID, GLuint shader_programIDNormalMap, glm
 	//COET
 	if (mostrarMilano && objecteOBJ != nullptr)
 	{
-		// Centre geomÃ¨tric del model
+
+		// Centre geomètric del model
 		glm::vec3 centreModel(5.05f, 0.71f, -7.55f);
 
 		ModelMatrix = glm::translate(MatriuTG, posMilano);
@@ -143,7 +227,7 @@ void dibuixa_EscenaGL(GLuint sh_programID, GLuint shader_programIDNormalMap, glm
 		// Gir horitzontal de la nau
 		ModelMatrix = glm::rotate(
 			ModelMatrix,
-			glm::radians(angleMilano ),
+			glm::radians(angleMilano),
 			glm::vec3(0.0f, 0.0f, 1.0f)
 		);
 
@@ -187,10 +271,51 @@ void dibuixa_EscenaGL(GLuint sh_programID, GLuint shader_programIDNormalMap, glm
 		glEnable(GL_CULL_FACE);
 		glCullFace(GL_BACK);
 
-		objecteOBJ->draw_TriVAO_OBJ(sh_programID);
+		if (shader_programIDNormalMap != 0 && objecteOBJ->iNormalMapID != 0)
+		{
+			CColor col_blanc;
+			col_blanc.r = 1.0; col_blanc.g = 1.0; col_blanc.b = 1.0; col_blanc.a = 1.0;
+
+			GLuint nm = shader_programIDNormalMap;
+			glUseProgram(nm);
+			copiaUniformsShader(sh_programID, nm);	// llums, càmera, etc.
+
+			glUniform1i(glGetUniformLocation(nm, "texture0"), 0);
+			glUniform1i(glGetUniformLocation(nm, "textur"), GL_TRUE);
+			glUniform1i(glGetUniformLocation(nm, "modulate"), GL_TRUE);
+			glUniform1i(glGetUniformLocation(nm, "flag_invert_y"), GL_TRUE);
+			SeleccionaColorMaterial(nm, col_blanc, sw_mat);
+			glUniformMatrix4fv(glGetUniformLocation(nm, "modelMatrix"), 1, GL_FALSE, &ModelMatrix[0][0]);
+			glUniform4i(glGetUniformLocation(nm, "sw_intensity"), sw_mat[0], sw_mat[1], sw_mat[2], sw_mat[3]);
+
+			// Matriu normal precalculada a CPU per al shader de normal mapping
+			GLint locUse = glGetUniformLocation(nm, "useNormalMatrixPV");
+			GLint locMat = glGetUniformLocation(nm, "uNormalMatrixPV");
+			if (locUse != -1 && locMat != -1) {
+				glm::mat3 normalMatPV = glm::mat3(glm::transpose(glm::inverse(MatriuVista * ModelMatrix)));
+				glUniform1i(locUse, GL_TRUE);
+				glUniformMatrix3fv(locMat, 1, GL_FALSE, &normalMatPV[0][0]);
+			}
+
+			glUniform1f(glGetUniformLocation(nm, "emissionScale"), 0.3f);
+			glUniform1f(glGetUniformLocation(nm, "bumpStrength"), 1.0f);
+
+			objecteOBJ->draw_TriVAO_OBJ_NormalMap(nm);
+
+			// Restaurar valors per defecte (el shader es compartit amb els planetes)
+			glUniform1f(glGetUniformLocation(nm, "emissionScale"), 1.0f);
+			glUniform1f(glGetUniformLocation(nm, "bumpStrength"), 0.3f);
+			if (locUse != -1) glUniform1i(locUse, GL_FALSE);
+			glUseProgram(sh_programID);
+		}
+		else
+		{
+			objecteOBJ->draw_TriVAO_OBJ(sh_programID);		// fallback sense normal map
+		}
 
 		if (!prevCullEnabled) glDisable(GL_CULL_FACE);
 		if (s_locUseNormalMatrixPV != -1)
 			glUniform1i(s_locUseNormalMatrixPV, GL_FALSE);
 	}
 }
+

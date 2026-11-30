@@ -64,6 +64,7 @@ struct Material
 	float fSpecular[3];		 // Specular component
 	float fEmmissive[3];		 // Emmissive component
 	float fShininess;			 // Specular exponent
+
 };
 
 // Compact interleaved vertex format (32 bytes/vertex)
@@ -72,6 +73,8 @@ struct VertexOBJ
 	float px, py, pz;   // location 0: in_Vertex
 	float nx, ny, nz;   // location 2: in_Normal
 	float u, v;         // location 3: in_TexCoord
+	float tx, ty, tz;   // location 4: tangent
+
 };
 
 struct OBJSubMeshCPU
@@ -114,6 +117,12 @@ class OBJLOADER_CLASS_DECL COBJModel
 	static void _stdcall FreePreloadData(OBJPreloadData& data);
 
 	// Funcions CVAO
+// normal map
+	GLuint iNormalMapID = 0;
+	bool _stdcall LoadNormalMap(const char* szFileName);
+	void _stdcall draw_TriVAO_OBJ_NormalMap(GLuint sh_programID);
+
+// Funcions CVAO
 	void _stdcall netejaVAOList_OBJ();
 	void _stdcall netejaTextures_OBJ();
 	void _stdcall draw_TriVAO_OBJ(GLuint sh_programID);

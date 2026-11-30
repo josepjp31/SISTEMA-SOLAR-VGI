@@ -35,6 +35,7 @@ static void aplicarMaterialCache(const CacheUniformsShader& cache, const bool sw
 	if (cache.locMatShininess != -1) glUniform1f(cache.locMatShininess, sh);
 }
 
+
 // Sincronitza matrius i llums al shader de normal mapping directament des de CPU (zero glGetUniform*)
 static void SincronitzarShaderNormalMap(const CacheUniformsShader& cache, const glm::mat4& matriuVista, const ParametresIluminacioEscenari& ilum)
 {
@@ -319,11 +320,13 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID)
 {
 	if (m_inicialitzat) return;
 
+
 	if (shaderNormalMapID != 0) {
 		glUseProgram(shaderNormalMapID);
 		glUniform1i(glGetUniformLocation(shaderNormalMapID, "texture0"), 0);
 		glUniform1i(glGetUniformLocation(shaderNormalMapID, "normalMap"), 1);
 		glUniform1i(glGetUniformLocation(shaderNormalMapID, "flag_invert_y"), GL_TRUE);
+
 	}
 
 	glUseProgram(shader_programID);
@@ -405,7 +408,7 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID)
 	m_objectList[CB_SATURN]->m_normalMapID  = GestorRecursos::ObtenirTextura2D("textures/planet/NormalTextures/NormalMapSaturn.png");
 	m_objectList[CB_URANUS]->m_normalMapID  = normalDefecte;
 	m_objectList[CB_NEPTUNE]->m_normalMapID = GestorRecursos::ObtenirTextura2D("textures/planet/NormalTextures/NormalMapNeptune.png");
-	m_objectList[CB_MOON]->m_normalMapID    = normalDefecte;
+	m_objectList[CB_MOON]->m_normalMapID = GestorRecursos::ObtenirTextura2D("textures/planet/NormalTextures/NormalMapMoon.png");
 	anellSat->m_normalMapID                 = normalDefecte;
 
 	glBindTexture(GL_TEXTURE_2D, 0);

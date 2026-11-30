@@ -9,6 +9,8 @@
 
 #include "framework.h"
 #include "objLoader.h"
+#include <vector>
+#include <glm/glm.hpp>
 
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -468,6 +470,35 @@ namespace
 		}
 	}
 
+	void CalculaTangents(OBJSubMeshCPU& sm)
+	{
+		std::vector<glm::vec3> acc(sm.vertices.size(), glm::vec3(0.0f));
+		for (size_t i = 0; i + 2 < sm.indices.size(); i += 3)
+		{
+			unsigned int i0 = sm.indices[i], i1 = sm.indices[i + 1], i2 = sm.indices[i + 2];
+			const VertexOBJ& a = sm.vertices[i0], & b = sm.vertices[i1], & c = sm.vertices[i2];
+			glm::vec3 E1(b.px - a.px, b.py - a.py, b.pz - a.pz);
+			glm::vec3 E2(c.px - a.px, c.py - a.py, c.pz - a.pz);
+			glm::vec2 d1(b.u - a.u, b.v - a.v), d2(c.u - a.u, c.v - a.v);
+			float det = d1.x * d2.y - d2.x * d1.y;
+			if (fabsf(det) < 1e-12f) continue;
+			glm::vec3 T = (d2.y * E1 - d1.y * E2) / det;
+			acc[i0] += T; acc[i1] += T; acc[i2] += T;
+		}
+		for (size_t v = 0; v < sm.vertices.size(); ++v)
+		{
+			VertexOBJ& vx = sm.vertices[v];
+			glm::vec3 N = glm::normalize(glm::vec3(vx.nx, vx.ny, vx.nz));
+			glm::vec3 T = acc[v] - glm::dot(acc[v], N) * N;		// Gram-Schmidt
+			if (glm::length(T) < 1e-8f) {
+				glm::vec3 ref = (fabsf(N.z) < 0.9f) ? glm::vec3(0, 0, 1) : glm::vec3(0, 1, 0);
+				T = glm::cross(ref, N);
+			}
+			T = glm::normalize(T);
+			vx.tx = T.x; vx.ty = T.y; vx.tz = T.z;
+		}
+	}
+
 	bool TryLoadMBin(const char* mbinPath, int64_t srcSize, int64_t srcMtime, OBJPreloadData& outData)
 	{
 		FILE* fp = NULL;
@@ -481,7 +512,7 @@ namespace
 			return false;
 		}
 		if (hdr.magic[0] != 'M' || hdr.magic[1] != 'B' || hdr.magic[2] != 'I' || hdr.magic[3] != 'N' ||
-			hdr.version != 1 || hdr.srcSize != srcSize || hdr.srcMtime != srcMtime ||
+			hdr.version != 2 || hdr.srcSize != srcSize || hdr.srcMtime != srcMtime ||
 			hdr.numMaterials > MAX_SIZE_VAOLIST || hdr.numSubmeshes == 0 || hdr.numSubmeshes > MAX_SIZE_VAOLIST)
 		{
 			fclose(fp);
@@ -563,7 +594,7 @@ namespace
 
 		MBinHeader hdr;
 		hdr.magic[0] = 'M'; hdr.magic[1] = 'B'; hdr.magic[2] = 'I'; hdr.magic[3] = 'N';
-		hdr.version = 1;
+		hdr.version = 2;
 		hdr.srcSize = srcSize;
 		hdr.srcMtime = srcMtime;
 		hdr.numMaterials = (uint32_t)data.materials.size();
@@ -636,6 +667,8 @@ _stdcall COBJModel::~COBJModel()
 {
 	netejaVAOList_OBJ();
 	netejaTextures_OBJ();
+	if (iNormalMapID) { glDeleteTextures(1, &iNormalMapID); iNormalMapID = 0; }
+
 }
 
 void _stdcall COBJModel::FreePreloadData(OBJPreloadData& data)
@@ -812,6 +845,8 @@ bool _stdcall COBJModel::LoadToCPU(const char* szFileName, OBJPreloadData& outDa
 		for (size_t b = 0; b < maxBuckets; ++b)
 		{
 			BuildIndexedSubMesh(buckets[b], isSingleBucket, positions, normals, texcoords, outData.submeshes[b]);
+			CalculaTangents(outData.submeshes[b]);       // <- NUEVO
+
 		}
 
 		if (!outData.submeshes.empty())
@@ -841,6 +876,7 @@ bool _stdcall COBJModel::LoadToCPU(const char* szFileName, OBJPreloadData& outDa
 }
 
 int _stdcall COBJModel::UploadFromCPU(OBJPreloadData& data)
+
 {
 	if (!data.valid || data.submeshes.empty())
 	{
@@ -943,6 +979,10 @@ int _stdcall COBJModel::UploadFromCPU(OBJPreloadData& data)
 		// location 3: in_TexCoord
 		glEnableVertexAttribArray(3);
 		glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(VertexOBJ), (GLvoid*)(6 * sizeof(float)));
+
+		// location 4: tangent
+		glEnableVertexAttribArray(4);
+		glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, sizeof(VertexOBJ), (GLvoid*)(8 * sizeof(float)));
 
 		glBindVertexArray(0);
 		glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -1077,6 +1117,7 @@ void _stdcall COBJModel::deleteVAOList_OBJ(GLint k)
 		glDisableVertexAttribArray(1);
 		glDisableVertexAttribArray(2);
 		glDisableVertexAttribArray(3);
+		glDisableVertexAttribArray(4);      
 
 		glBindBuffer(GL_ARRAY_BUFFER, 0);
 		if (VAOList_OBJ[k].vboId != 0)
@@ -1131,4 +1172,34 @@ void _stdcall COBJModel::draw_TriVAO_OBJ(GLuint sh_programID)
 
 		draw_TriVAO_Object_OBJ(i);
 	}
+}
+bool _stdcall COBJModel::LoadNormalMap(const char* szFileName)
+{
+	if (iNormalMapID) { glDeleteTextures(1, &iNormalMapID); iNormalMapID = 0; }
+
+	iNormalMapID = SOIL_load_OGL_texture(szFileName, SOIL_LOAD_AUTO, SOIL_CREATE_NEW_ID,
+		SOIL_FLAG_GL_MIPMAPS | SOIL_FLAG_INVERT_Y | SOIL_FLAG_TEXTURE_REPEATS);
+	if (iNormalMapID == 0) return false;
+
+	glBindTexture(GL_TEXTURE_2D, iNormalMapID);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	return true;
+}
+
+void _stdcall COBJModel::draw_TriVAO_OBJ_NormalMap(GLuint sh_programID)
+{
+	glUniform1i(glGetUniformLocation(sh_programID, "normalMap"), 1);
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D, iNormalMapID);
+	glActiveTexture(GL_TEXTURE0);			// draw_TriVAO_OBJ bindea la difusa en la unidad 0
+
+	draw_TriVAO_OBJ(sh_programID);
+
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	glActiveTexture(GL_TEXTURE0);
 }
