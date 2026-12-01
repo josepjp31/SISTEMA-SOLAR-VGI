@@ -217,6 +217,49 @@ public:
 	void update(double tempsJ2000, const glm::mat4& matriuPare) override;
 };
 
+class EsferaReal : public Object
+{
+public:
+	double& m_radiCos = m_scale;
+	CVAO m_orbitVAO;
+
+	//EsferaInt() {}
+	EsferaReal(const std::string& nom, CelestialBodyId id, double radii = 0.0) :
+		Object(nom, radii)
+	{
+		m_id = id;
+	}
+
+	~EsferaReal() {
+		if (m_orbitVAO.vaoId != 0)
+		{
+			glBindVertexArray(m_orbitVAO.vaoId);
+			glDisableVertexAttribArray(0);
+			glDisableVertexAttribArray(1);
+			glDisableVertexAttribArray(2);
+			glDisableVertexAttribArray(3);
+
+			glBindBuffer(GL_ARRAY_BUFFER, 0);
+			glDeleteBuffers(1, &m_orbitVAO.vboId);
+			glDeleteBuffers(1, &m_orbitVAO.eboId);
+
+			glBindVertexArray(0);
+			glDeleteVertexArrays(1, &m_orbitVAO.vaoId);
+
+			m_orbitVAO.vaoId = 0;
+			m_orbitVAO.vboId = 0;
+			m_orbitVAO.eboId = 0;
+			m_orbitVAO.nVertexs = 0;
+			m_orbitVAO.nIndices = 0;
+		}
+	}
+
+	void drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare) override;
+	void update(double tempsJ2000, const glm::mat4& matriuPare) override;
+
+};
+
+
 // Gestió de l'escenari complet del Sistema Solar (cossos, òrbites, textures i actualització orbital)
 class Escenari
 {
@@ -269,6 +312,8 @@ public:
 		roots.clear();
 
 		m_inicialitzat = false;
+		unloadCspiceKernels();
+
 	}
 
 	bool m_inicialitzat = false; // Evita recrear i filtrar textures/objectes si l'escenari ja esta carregat

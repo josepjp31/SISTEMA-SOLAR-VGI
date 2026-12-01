@@ -7351,7 +7351,7 @@ void draw_Hermitte_Curve(int nptsCorba, CPunt3D ctr_points[MAX_PATCH_CORBA], flo
 	deleteVAOList(CRV_HERMITTE);
 }
 
-void draw_Hermitte_Curve(int nptsCorba, CState3D ctr_points[MAX_PATCH_CORBA], float pas)
+void draw_Hermitte_Curve(int nptsCorba, std::vector<CState3D> ctr_points, float pas)
 {
 	Set_VAOList(CRV_HERMITTE, load_Hermitte_Curve_VAO(nptsCorba, ctr_points, pas));
 	draw_LinVAO_Object(CRV_HERMITTE); //drawCRVBSpline(npunts);
@@ -7456,7 +7456,7 @@ CVAO load_Hermitte_Curve_VAO(int nptsCorba, CPunt3D ctr_points[MAX_PATCH_CORBA],
 	return HermitVAO;
 }
 
-CVAO load_Hermitte_Curve_VAO(int nptsCorba, CState3D ctr_points[MAX_PATCH_CORBA], float pas)
+CVAO load_Hermitte_Curve_VAO(int nptsCorba, std::vector<CState3D> ctr_points, float pas)
 {
 	CPunt3D vertexL1, vertexL2;
 	CPunt3D ctr[4];		// Punts control del patch de la corba Hermitte.
@@ -7670,8 +7670,10 @@ CVAO load_Hermitte_Curve_EBO(int nptsCorba, CPunt3D ctr_points[MAX_PATCH_CORBA],
 	return HermitVAO;
 }
 
-CVAO load_Hermitte_Curve_EBO(int nptsCorba, CState3D ctr_points[MAX_PATCH_CORBA], float pas)
+CVAO load_Hermitte_Curve_EBO(int nptsCorba, std::vector<CState3D> ctr_points, float pas)
 {
+	if (nptsCorba < 2)
+		return CVAO();
 	CPunt3D vertexL1, vertexL2;
 	CPunt3D ctr[4];		// Punts control del patch de la corba Hermitte.
 	CColor pColor = { 1.0, 1.0, 1.0, 1.0 };	// Vector de color pel Patch
