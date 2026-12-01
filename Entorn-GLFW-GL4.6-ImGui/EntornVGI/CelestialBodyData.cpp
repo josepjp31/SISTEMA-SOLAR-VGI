@@ -127,7 +127,7 @@ std::vector<CState3D> getOrbitStates(CelestialBodyId body, double et, int nState
 	CB &props = cbList[body];
 	std::vector<CState3D> states;
 
-    if (props.m_orbitedObject == CB_NONE)
+    if (props.m_orbitedObject == CB_NONE || nStates < 2)
         return states;
 
     //get orbit T
@@ -135,7 +135,6 @@ std::vector<CState3D> getOrbitStates(CelestialBodyId body, double et, int nState
 	double actualState[6] = { initialState.x, initialState.y, initialState.z, initialState.vx, initialState.vy, initialState.vz };
     double GM; SpiceInt dim;
 
-    //bodvrd_c(std::to_string(cbList[props.m_orbitedObject].m_id).c_str(), "GM", 1, &dim, &GM);
     bodvrd_c(cbList[props.m_orbitedObject].m_id.c_str(), "GM", 1, &dim, &GM);
     if (failed_c())
 	{
@@ -150,26 +149,27 @@ std::vector<CState3D> getOrbitStates(CelestialBodyId body, double et, int nState
         reset_c();
         return states;
     }
-    //sample nStates states
-	double t = oscReturns[10] / nStates;
-    double vconst = oscReturns[10] / (nStates-1);
-    double time = et;
-    CState3D state, tmp, currentOriginState = getCBstate(cbList[body].m_orbitedObject, globalSystemOrigin, time);
-    for (int i = 0; i < nStates; i++)
-	{
-		state = getCBstate(body, props.m_orbitedObject, time); 
-        state.x += currentOriginState.x; state.y += currentOriginState.y; state.z += currentOriginState.z;
-		mulState(state, KM_TO_AU); 
-		state.vx *= vconst; state.vy *= vconst; state.vz *= vconst;
-		states.push_back(state);
-		time += t;
-	}
-    state = getCBstate(body, props.m_orbitedObject, time); 
-    state.x += currentOriginState.x; state.y += currentOriginState.y; state.z += currentOriginState.z;
-    state.vx *= vconst; state.vy *= vconst; state.vz *= vconst;
 
-    mulState(state, KM_TO_AU);
-    states.push_back(state);
+    // sample nStates states
+    double dt = oscReturns[10] / nStates;
+    double time = et;
+    CState3D state, currentOriginState = getCBstate(cbList[body].m_orbitedObject, globalSystemOrigin, time);
+
+    for (int i = 0; i < nStates; i++)
+    {
+        state = getCBstate(body, props.m_orbitedObject, time);
+        state.x += currentOriginState.x;
+        state.y += currentOriginState.y;
+        state.z += currentOriginState.z;
+        mulState(state, KM_TO_AU);
+        state.vx *= dt;
+        state.vy *= dt;
+        state.vz *= dt;
+        states.push_back(state);
+        time += dt;
+    }
+
+    states.push_back(states[0]);
 
     return states;
 }
