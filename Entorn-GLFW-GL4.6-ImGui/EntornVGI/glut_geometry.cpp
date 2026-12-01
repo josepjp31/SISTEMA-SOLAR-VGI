@@ -7676,7 +7676,7 @@ CVAO load_Hermitte_Curve_EBO(int nptsCorba, std::vector<CState3D> ctr_points, fl
 		return CVAO();
 	CPunt3D vertexL1, vertexL2;
 	CPunt3D ctr[4];		// Punts control del patch de la corba Hermitte.
-	CColor pColor = { 1.0, 1.0, 1.0, 1.0 };	// Vector de color pel Patch
+	CColor pColor = { 0.7, 0.7, 0.7, 0.7 };	// Vector de color pel Patch
 	int patch = 0;		// Patch actual.
 	GLfloat t = 0;
 	GLint index = 0;	// Apuntador a vèrtexs per a indices.
@@ -7709,7 +7709,7 @@ CVAO load_Hermitte_Curve_EBO(int nptsCorba, std::vector<CState3D> ctr_points, fl
 	// Definició del primer vèrtex de la corba.
 	vertexL1 = Punt_Corba_Hermitte(t, ctr);
 	// Donar color a cada patch de la corba (passant el color pel shader)
-	pColor = SetColorPatch(patch);
+	//pColor = SetColorPatch(patch);
 	colors.push_back(pColor.r);		colors.push_back(pColor.g);		colors.push_back(pColor.b);	colors.push_back(pColor.a); // Vector Colors
 	//colors.push_back(cColor[0]);		colors.push_back(cColor[1]);		colors.push_back(cColor[2]);	colors.push_back(cColor[3]); // Vector Colors
 	vertices.push_back(vertexL1.x);		vertices.push_back(vertexL1.y);		vertices.push_back(vertexL1.z);	// Vector Vèrtexs
@@ -7729,7 +7729,7 @@ CVAO load_Hermitte_Curve_EBO(int nptsCorba, std::vector<CState3D> ctr_points, fl
 			//glVertex3f(vertexL2.x, vertexL2.y, vertexL2.z);	// Vertex 2 de la línia
 			vertices.push_back(vertexL2.x);		vertices.push_back(vertexL2.y);		vertices.push_back(vertexL2.z);	// Vector Vèrtexs
 			// Donar color a cada patch de la corba (passant el color pel shader)
-			pColor = SetColorPatch(patch);
+			//pColor = SetColorPatch(patch);
 			colors.push_back(pColor.r);		colors.push_back(pColor.g);		colors.push_back(pColor.b);	colors.push_back(pColor.a); // Vector Colors
 			//colors.push_back(cColor[0]);		colors.push_back(cColor[1]);		colors.push_back(cColor[2]);	colors.push_back(cColor[3]); // Vector Colors
 
@@ -7761,7 +7761,7 @@ CVAO load_Hermitte_Curve_EBO(int nptsCorba, std::vector<CState3D> ctr_points, fl
 			//glVertex3f(vertexL2.x, vertexL2.y, vertexL2.z);	// Vertex 2 de la línia
 			vertices.push_back(vertexL2.x);		vertices.push_back(vertexL2.y);		vertices.push_back(vertexL2.z);	// Vector Vèrtexs
 			// Donar color a cada patch de la corba (passant el color pel shader)
-			pColor = SetColorPatch(patch);
+			//pColor = SetColorPatch(patch);
 			colors.push_back(pColor.r);		colors.push_back(pColor.g);		colors.push_back(pColor.b);	colors.push_back(pColor.a); // Vector Colors
 			//colors.push_back(cColor[0]);		colors.push_back(cColor[1]);		colors.push_back(cColor[2]);	colors.push_back(cColor[3]); // Vector Colors
 
