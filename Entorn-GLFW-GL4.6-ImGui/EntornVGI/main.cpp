@@ -569,7 +569,7 @@ void SincronitzarEstatSimuladorAmbOpenGL()
 		{
 			if (!escenariActual->esInicialitzat()) {
 				GestorRecursos::FinalitzarPrecarregaGPU();
-				escenariActual->creaEscenari(shader_programID, shader_programIDNormalMap);
+				escenariActual->creaEscenari(shader_programID, shader_programIDNormalMap, g_EstatSimulador.modeActual == ModeSimulacio::ESCALA_REAL);
 			}
 			g_EstatSimulador.recalculEfemeridesNecessari = true;
 		}
@@ -612,7 +612,7 @@ void SincronitzarEstatSimuladorAmbOpenGL()
 			escenariActual = &escenaris[idxNou];
 			if (!escenariActual->esInicialitzat()) {
 				GestorRecursos::FinalitzarPrecarregaGPU();
-				escenariActual->creaEscenari(shader_programID, shader_programIDNormalMap);
+				escenariActual->creaEscenari(shader_programID, shader_programIDNormalMap, g_EstatSimulador.modeActual == ModeSimulacio::ESCALA_REAL);
 			}
 		}
 

@@ -272,7 +272,7 @@ public:
 	Escenari& operator=(const Escenari&) = delete;
 
 	// Inicialitza VAO, textures i cossos del sistema solar vinculant-los als shaders actius (cridat des de la UI en triar/canviar mode)
-	void creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID);
+	void creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,bool escalaReal);//CANVI_ESCENARIS
 
 	// Renderitza els cossos celestes, l'anell de Saturn i les orbites (controlades pel flag mostrarOrbites de la UI)
 	void dibuixaEscenari(GLuint sh_programID, GLuint shaderNormalMapID, glm::mat4 MatriuVista, glm::mat4 MatriuTG, bool sw_mat[5], bool mostrarOrbites = true, const ParametresIluminacioEscenari* ilum = nullptr);

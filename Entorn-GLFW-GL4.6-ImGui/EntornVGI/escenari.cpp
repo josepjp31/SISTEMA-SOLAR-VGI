@@ -458,7 +458,7 @@ CVAO creaOrbita()
 	return orbitVAO;
 }
 
-void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID)
+void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID, bool escalaReal)//CANVI_ESCENARIS
 {
 	if (m_inicialitzat) return;
 
@@ -480,31 +480,35 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID)
 
 	const double x = 360.0 / 86400; // 360 graus / dies_orbita -> velocitat en graus/dia (1s simulat = 1 dia)
 	const double factorRotacio = 1.0 / 86400;
-	// Posicions i velocitats astronòmiques exactes a l'època J2000.0 (t = 0)
-	m_objectList[CB_SUN] = new EsferaReal("Sol", CB_SUN, getCB_radii(CB_SUN) > 0.0 ? getCB_radii(CB_SUN) : 1.0);
-	m_objectList[CB_MERCURY] = new EsferaReal("Mercuri", CB_MERCURY, getCB_radii(CB_MERCURY) > 0.0 ? getCB_radii(CB_MERCURY) : 1.0);
-	m_objectList[CB_VENUS] = new EsferaReal("Venus", CB_VENUS, getCB_radii(CB_VENUS) > 0.0 ? getCB_radii(CB_VENUS) : 1.0);
-	m_objectList[CB_EARTH] = new EsferaReal("Terra", CB_EARTH, getCB_radii(CB_EARTH) > 0.0 ? getCB_radii(CB_EARTH) : 1.0);
-	m_objectList[CB_MARS] = new EsferaReal("Mart", CB_MARS, getCB_radii(CB_MARS) > 0.0 ? getCB_radii(CB_MARS) : 1.0);
-	m_objectList[CB_JUPITER] = new EsferaReal("Júpiter", CB_JUPITER, getCB_radii(CB_JUPITER) > 0.0 ? getCB_radii(CB_JUPITER) : 1.0);
-	m_objectList[CB_SATURN] = new EsferaReal("Saturn", CB_SATURN, getCB_radii(CB_SATURN) > 0.0 ? getCB_radii(CB_SATURN) : 1.0);
-	m_objectList[CB_URANUS] = new EsferaReal("Urà", CB_URANUS, getCB_radii(CB_URANUS) > 0.0 ? getCB_radii(CB_URANUS) : 1.0);
-	m_objectList[CB_NEPTUNE] = new EsferaReal("Neptú", CB_NEPTUNE, getCB_radii(CB_NEPTUNE) > 0.0 ? getCB_radii(CB_NEPTUNE) : 1.0);
-	m_objectList[CB_MOON] = new EsferaReal("Lluna", CB_MOON, getCB_radii(CB_MOON) > 0.0 ? getCB_radii(CB_MOON) : 1.0);
-	Object* anellSat = new AnellInt("Anells de Saturn", 66900 * KM_TO_AU, 136770 * KM_TO_AU, 26.73);
-
-	//m_objectList[CB_SUN] = new EsferaInt("Sol", 16.0, 0.0, 0.00, 0.0, 0.0, 14.184 * factorRotacio, 0.00, 0.00); m_objectList[CB_SUN]->m_sw_mat[0] = true;
-	//m_objectList[CB_MERCURY] = new EsferaInt("Mercuri", 2.0, 27.0, 252.25, x / 87.97, 0.0, 6.136 * factorRotacio, 0.03, 7.00);
-	//m_objectList[CB_VENUS] = new EsferaInt("Venus", 3.5, 40.0, 181.98, x / 224.70, 0.0, 1.481 * factorRotacio, 177.36, 3.39);
-	//m_objectList[CB_EARTH] = new EsferaInt("Terra", 3.7, 55.0, 100.46, x / 365.256, 100.46, 361.015 * factorRotacio, -23.44, 0.00);
-	//m_objectList[CB_MARS] = new EsferaInt("Mart", 2.8, 70.0, 355.45, x / 686.98, 0.0, 351.220 * factorRotacio, 25.19, 1.85);
-	//m_objectList[CB_JUPITER] = new EsferaInt("Júpiter", 9.0, 105.0, 34.40, x / 4332.59, 0.0, 871.249 * factorRotacio, 3.13, 1.30);
-	//m_objectList[CB_SATURN] = new EsferaInt("Saturn", 7.5, 140.0, 49.94, x / 10759.2, 0.0, 818.182 * factorRotacio, 26.73, 2.49);
-	//m_objectList[CB_URANUS] = new EsferaInt("Urà", 5.5, 175.0, 313.23, x / 30688.5, 0.0, 501.393 * factorRotacio, 97.77, 0.77);
-	//m_objectList[CB_NEPTUNE] = new EsferaInt("Neptú", 5.3, 210.0, 304.88, x / 60195.0, 0.0, 545.455 * factorRotacio, 28.32, 1.77);
-	//m_objectList[CB_MOON] = new EsferaInt("Lluna", 1.0, 7.0, 218.32, x / 27.322, 128.32, x / 27.322, 6.68, 5.14);
-	//Object* anellSat = new AnellInt("Anells de Saturn", 9.0, 17.5, 26.73);
-
+	Object* anellSat = nullptr;
+	if (escalaReal) {
+		// Posicions i velocitats astronòmiques exactes a l'època J2000.0 (t = 0)
+		m_objectList[CB_SUN] = new EsferaReal("Sol", CB_SUN, getCB_radii(CB_SUN) > 0.0 ? getCB_radii(CB_SUN) : 1.0);
+		m_objectList[CB_MERCURY] = new EsferaReal("Mercuri", CB_MERCURY, getCB_radii(CB_MERCURY) > 0.0 ? getCB_radii(CB_MERCURY) : 1.0);
+		m_objectList[CB_VENUS] = new EsferaReal("Venus", CB_VENUS, getCB_radii(CB_VENUS) > 0.0 ? getCB_radii(CB_VENUS) : 1.0);
+		m_objectList[CB_EARTH] = new EsferaReal("Terra", CB_EARTH, getCB_radii(CB_EARTH) > 0.0 ? getCB_radii(CB_EARTH) : 1.0);
+		m_objectList[CB_MARS] = new EsferaReal("Mart", CB_MARS, getCB_radii(CB_MARS) > 0.0 ? getCB_radii(CB_MARS) : 1.0);
+		m_objectList[CB_JUPITER] = new EsferaReal("Júpiter", CB_JUPITER, getCB_radii(CB_JUPITER) > 0.0 ? getCB_radii(CB_JUPITER) : 1.0);
+		m_objectList[CB_SATURN] = new EsferaReal("Saturn", CB_SATURN, getCB_radii(CB_SATURN) > 0.0 ? getCB_radii(CB_SATURN) : 1.0);
+		m_objectList[CB_URANUS] = new EsferaReal("Urà", CB_URANUS, getCB_radii(CB_URANUS) > 0.0 ? getCB_radii(CB_URANUS) : 1.0);
+		m_objectList[CB_NEPTUNE] = new EsferaReal("Neptú", CB_NEPTUNE, getCB_radii(CB_NEPTUNE) > 0.0 ? getCB_radii(CB_NEPTUNE) : 1.0);
+		m_objectList[CB_MOON] = new EsferaReal("Lluna", CB_MOON, getCB_radii(CB_MOON) > 0.0 ? getCB_radii(CB_MOON) : 1.0);
+		anellSat = new AnellInt("Anells de Saturn", 66900 * KM_TO_AU, 136770 * KM_TO_AU, 26.73);
+	}
+	else
+	{
+		m_objectList[CB_SUN] = new EsferaInt("Sol", 16.0, 0.0, 0.00, 0.0, 0.0, 14.184 * factorRotacio, 0.00, 0.00); m_objectList[CB_SUN]->m_sw_mat[0] = true;
+		m_objectList[CB_MERCURY] = new EsferaInt("Mercuri", 2.0, 27.0, 252.25, x / 87.97, 0.0, 6.136 * factorRotacio, 0.03, 7.00);
+		m_objectList[CB_VENUS] = new EsferaInt("Venus", 3.5, 40.0, 181.98, x / 224.70, 0.0, 1.481 * factorRotacio, 177.36, 3.39);
+		m_objectList[CB_EARTH] = new EsferaInt("Terra", 3.7, 55.0, 100.46, x / 365.256, 100.46, 361.015 * factorRotacio, -23.44, 0.00);
+		m_objectList[CB_MARS] = new EsferaInt("Mart", 2.8, 70.0, 355.45, x / 686.98, 0.0, 351.220 * factorRotacio, 25.19, 1.85);
+		m_objectList[CB_JUPITER] = new EsferaInt("Júpiter", 9.0, 105.0, 34.40, x / 4332.59, 0.0, 871.249 * factorRotacio, 3.13, 1.30);
+		m_objectList[CB_SATURN] = new EsferaInt("Saturn", 7.5, 140.0, 49.94, x / 10759.2, 0.0, 818.182 * factorRotacio, 26.73, 2.49);
+		m_objectList[CB_URANUS] = new EsferaInt("Urà", 5.5, 175.0, 313.23, x / 30688.5, 0.0, 501.393 * factorRotacio, 97.77, 0.77);
+		m_objectList[CB_NEPTUNE] = new EsferaInt("Neptú", 5.3, 210.0, 304.88, x / 60195.0, 0.0, 545.455 * factorRotacio, 28.32, 1.77);
+		m_objectList[CB_MOON] = new EsferaInt("Lluna", 1.0, 7.0, 218.32, x / 27.322, 128.32, x / 27.322, 6.68, 5.14);
+		anellSat = new AnellInt("Anells de Saturn", 9.0, 17.5, 26.73);
+	}
 	// Build scene graph hierarchy
 	m_objectList[CB_SUN]->addSon(m_objectList[CB_MERCURY]);
 	m_objectList[CB_SUN]->addSon(m_objectList[CB_VENUS]);
