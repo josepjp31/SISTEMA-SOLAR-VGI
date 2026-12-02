@@ -119,12 +119,11 @@ void dibuixa_EscenaGL(GLuint sh_programID, GLuint shader_programIDNormalMap, glm
 		// Centre geomètric del model
 		glm::vec3 centreModel(5.05f, 0.71f, -7.55f);
 
+
+		// Situar la nau a la seva posició dins l'escena
 		ModelMatrix = glm::translate(MatriuTG, posMilano);
 
-		// Portar el centre del model a l'origen
-		ModelMatrix = glm::translate(ModelMatrix, centreModel);
-
-		// Calcular l'eix lateral de la nau
+		// Calcular l'eix lateral de la nau per aplicar la inclinació
 		float angleRad = glm::radians(angleMilano);
 
 		glm::vec3 eixPitch(
@@ -133,24 +132,25 @@ void dibuixa_EscenaGL(GLuint sh_programID, GLuint shader_programIDNormalMap, glm
 			0.0f
 		);
 
-		// Inclinació vertical de la nau
+		// Aplicar les transformacions de navegació
+		// Inclinació vertical
 		ModelMatrix = glm::rotate(
 			ModelMatrix,
 			glm::radians(-inclinacioMilano),
 			eixPitch
 		);
 
-		// Gir horitzontal de la nau
+		// Gir horitzontal
 		ModelMatrix = glm::rotate(
 			ModelMatrix,
-			glm::radians(angleMilano ),
+			glm::radians(angleMilano),
 			glm::vec3(0.0f, 0.0f, 1.0f)
 		);
 
-		// Recuperar la posició original dels vèrtexs
-		ModelMatrix = glm::translate(ModelMatrix, -centreModel);
+		// Centrar el model abans d'aplicar les transformacions pròpies
+		ModelMatrix = glm::translate(ModelMatrix, centreModel);
 
-		// Orientació fixa del model (sobre z)
+		// Orientació fixa del model sobre Z
 		ModelMatrix = glm::rotate(
 			ModelMatrix,
 			glm::radians(90.0f),
@@ -163,14 +163,20 @@ void dibuixa_EscenaGL(GLuint sh_programID, GLuint shader_programIDNormalMap, glm
 			glm::radians(180.0f),
 			glm::vec3(0.0f, 1.0f, 0.0f)
 		);
-		//morro baix
+
+		// Orientació del morro cap avall
 		ModelMatrix = glm::rotate(
 			ModelMatrix,
 			glm::radians(-90.0f),
 			glm::vec3(1.0f, 0.0f, 0.0f)
 		);
 
-		ModelMatrix = glm::scale(ModelMatrix, glm::vec3(0.5f));
+		// Escalat del model
+		ModelMatrix = glm::scale(ModelMatrix, glm::vec3(0.2f)); //mida coet
+
+		// Desfer el centratge
+		ModelMatrix = glm::translate(ModelMatrix, -centreModel);
+
 
 		if (s_locModelMatrix != -1)
 			glUniformMatrix4fv(s_locModelMatrix, 1, GL_FALSE, &ModelMatrix[0][0]);
