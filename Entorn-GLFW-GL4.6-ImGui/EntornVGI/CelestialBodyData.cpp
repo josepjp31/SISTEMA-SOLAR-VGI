@@ -34,6 +34,7 @@ std::unordered_map<CelestialBodyId, CB> cbList = {
 {CB_CHARON, {"CHARON","901", true, "IAU_CHARON", CB_PLUTO_BARYCENTER}},
 
 {CB_VOYAGER1, {"VOYAGER1","-31", false, "", CB_NONE}},
+{CB_VOYAGER2, {"VOYAGER2","-32", false, "", CB_NONE}},
 
 };
 
@@ -45,8 +46,10 @@ std::string kernels[] = {
  //   "cbdata\\1000036.bsp",
  //   "cbdata\\codes_300ast_20100725.bsp",
  //   "cbdata\\plu060.bsp",
- //   "cbdata\\vgr1.x2100.bsp",
- //   "cbdata\\vgr2.x2100.bsp",
+    "cbdata\\Voyager_1.a54206u_V0.2_merged.bsp",	// Voyager 1 des del llancament (1977); vgr1.x2100 el substitueix a partir de 1981
+    "cbdata\\Voyager_2.m05016u.merged.bsp",		// Voyager 2 des del llancament (1977); vgr2.x2100 el substitueix a partir de 1989
+    "cbdata\\vgr1.x2100.bsp",
+    "cbdata\\vgr2.x2100.bsp",
 	"cbdata\\gm_de440.tpc"
 };
 
