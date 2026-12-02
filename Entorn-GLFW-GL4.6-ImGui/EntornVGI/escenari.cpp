@@ -432,6 +432,69 @@ void EsferaReal::update(double tempsJ2000, const glm::mat4& matriuPare)
 		if (son) son->update(tempsJ2000, m_trMatrix);
 }
 
+void ModelReal::update(double tempsJ2000, const glm::mat4& matriuPare)
+{
+	CState3D s = getCBstate(m_id, globalSystemOrigin, tempsJ2000);
+	m_teDades = (s.x != 0.0 || s.y != 0.0 || s.z != 0.0);	// SPICE torna 0 si no hi ha dades
+	mulState(s, KM_TO_AU);
+	m_trMatrix = glm::translate(glm::mat4(1.0f), glm::vec3(s.x, s.y, s.z));
+	m_mostrarEtiqueta = m_teDades;	// Sense dades (abans del llancament) no es mostra l'etiqueta al centre del Sol
+
+	// Direccio cap a l'objectiu de l'antena (Terra). Es calcula en double: a 160 UA el float perd precisio
+	if (m_teDades) {
+		CState3D obj = getCBstate(m_objectiuAntena, globalSystemOrigin, tempsJ2000);
+		mulState(obj, KM_TO_AU);
+		glm::dvec3 d(obj.x - s.x, obj.y - s.y, obj.z - s.z);
+		if (glm::length(d) > 1e-12) m_dirAntena = glm::vec3(glm::normalize(d));
+	}
+
+	for (Object* son : m_sons)
+		if (son) son->update(tempsJ2000, m_trMatrix);
+}
+
+void ModelReal::drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare)
+{
+	if (m_model == nullptr || !m_teDades) return;
+
+	activarShaderSiCal(ctx, ctx.shaderPhongID);
+	const CacheUniformsShader* cache = ctx.cacheActual();
+	if (!cache) return;
+
+	// Orientacio: l'antena del model apunta a +Y (eix de la parabolica). Construim una base
+	// on +Y del model = direccio cap a la Terra, i +Z del model queda el mes amunt possible (eix Z del mon)
+	glm::vec3 eixY = m_dirAntena;
+	glm::vec3 amunt = (fabs(eixY.z) > 0.99f) ? glm::vec3(1.0f, 0.0f, 0.0f) : glm::vec3(0.0f, 0.0f, 1.0f);
+	glm::vec3 eixX = glm::normalize(glm::cross(eixY, amunt));
+	glm::vec3 eixZ = glm::cross(eixX, eixY);
+	glm::mat4 rotAntena(glm::vec4(eixX, 0.0f), glm::vec4(eixY, 0.0f), glm::vec4(eixZ, 0.0f), glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
+
+	// Ordre: posicio -> orientacio cap a la Terra -> escala -> centrar
+	glm::mat4 M = m_trMatrix;
+	M = M * rotAntena;
+	M = glm::scale(M, glm::vec3(m_escalaModel));
+	M = glm::translate(M, -m_centreModel);
+
+	if (cache->locModelMatrix != -1)
+		glUniformMatrix4fv(cache->locModelMatrix, 1, GL_FALSE, &M[0][0]);
+	if (cache->locUseNormalMatrixPV != -1 && cache->locUNormalMatrixPV != -1) {
+		glm::mat3 nPV = glm::mat3(glm::transpose(glm::inverse(ctx.matriuVista * M)));
+		glUniform1i(cache->locUseNormalMatrixPV, GL_TRUE);
+		glUniformMatrix3fv(cache->locUNormalMatrixPV, 1, GL_FALSE, &nPV[0][0]);
+	}
+
+	// Sense emissio (si no, l'OBJ surt blanc) i textura modulada per la llum
+	if (cache->locSwIntensity != -1) glUniform4i(cache->locSwIntensity, GL_FALSE, ctx.vistaClara, ctx.sw_mat[2], ctx.sw_mat[3]);
+	if (cache->locModulate != -1)    glUniform1i(cache->locModulate, GL_TRUE);
+
+	m_model->draw_TriVAO_OBJ(ctx.shaderPhongID);
+
+	if (cache->locTextur != -1)            glUniform1i(cache->locTextur, GL_FALSE);
+	if (cache->locUseNormalMatrixPV != -1) glUniform1i(cache->locUseNormalMatrixPV, GL_FALSE);
+
+	for (Object* o : m_sons)
+		if (o) o->drawObject(ctx, m_trMatrix);
+}
+
 // creaOrbita: genera un cercle de radi 1 al pla XY com a GL_LINE_LOOP.
 // Abans les orbites eren tors 3D de gruix 0.03: vistes de lluny feien menys d'un pixel d'amplada
 // i el rasteritzador les dibuixava discontinues. Una linia sempre ocupa com a minim 1 pixel continu,
@@ -484,6 +547,7 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 	if (escalaReal) {
 		// Posicions i velocitats astronòmiques exactes a l'època J2000.0 (t = 0)
 		m_objectList[CB_SUN] = new EsferaReal("Sol", CB_SUN, getCB_radii(CB_SUN) > 0.0 ? getCB_radii(CB_SUN) : 1.0);
+		m_objectList[CB_SUN]->m_sw_mat[0] = true;	// El Sol emet llum propia (si no, surt negre)
 		m_objectList[CB_MERCURY] = new EsferaReal("Mercuri", CB_MERCURY, getCB_radii(CB_MERCURY) > 0.0 ? getCB_radii(CB_MERCURY) : 1.0);
 		m_objectList[CB_VENUS] = new EsferaReal("Venus", CB_VENUS, getCB_radii(CB_VENUS) > 0.0 ? getCB_radii(CB_VENUS) : 1.0);
 		m_objectList[CB_EARTH] = new EsferaReal("Terra", CB_EARTH, getCB_radii(CB_EARTH) > 0.0 ? getCB_radii(CB_EARTH) : 1.0);
@@ -498,6 +562,7 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 	else
 	{
 		m_objectList[CB_SUN] = new EsferaInt("Sol", 16.0, 0.0, 0.00, 0.0, 0.0, 14.184 * factorRotacio, 0.00, 0.00); m_objectList[CB_SUN]->m_sw_mat[0] = true;
+		m_objectList[CB_SUN]->m_sw_mat[0] = true;	// El Sol emet llum propia (si no, surt negre)
 		m_objectList[CB_MERCURY] = new EsferaInt("Mercuri", 2.0, 27.0, 252.25, x / 87.97, 0.0, 6.136 * factorRotacio, 0.03, 7.00);
 		m_objectList[CB_VENUS] = new EsferaInt("Venus", 3.5, 40.0, 181.98, x / 224.70, 0.0, 1.481 * factorRotacio, 177.36, 3.39);
 		m_objectList[CB_EARTH] = new EsferaInt("Terra", 3.7, 55.0, 100.46, x / 365.256, 100.46, 361.015 * factorRotacio, -23.44, 0.00);
@@ -522,6 +587,16 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 	m_objectList[CB_EARTH]->addSon(m_objectList[CB_MOON]);
 	m_objectList[CB_SATURN]->addSon(anellSat);
 
+	if (escalaReal){
+	// Voyager 1 i 2 (mateix model; posicio real amb SPICE, només en realista)
+	const glm::vec3 centreVoyager(0.0f, 3.48f, 4.25f);
+	const float escalaVoyager = 1e-4f;	// Ajustar a ull
+	m_objectList[CB_VOYAGER1] = new ModelReal("Voyager 1", CB_VOYAGER1, "textures/sondes/voyager/voyager.obj", centreVoyager, escalaVoyager);
+	m_objectList[CB_VOYAGER2] = new ModelReal("Voyager 2", CB_VOYAGER2, "textures/sondes/voyager/voyager.obj", centreVoyager, escalaVoyager);
+
+	}
+
+
 	// Assignacio d'identificadors, categories i ordre determinista als menus
 	auto configurarMetadades = [&](CelestialBodyId id, CategoriaObjecte cat, int ordre) {
 		Object* obj = obtenirObjecte(id);
@@ -541,6 +616,8 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 	configurarMetadades(CB_SATURN,  CategoriaObjecte::PLANETA,          60);
 	configurarMetadades(CB_URANUS,  CategoriaObjecte::PLANETA,          70);
 	configurarMetadades(CB_NEPTUNE, CategoriaObjecte::PLANETA,          80);
+	configurarMetadades(CB_VOYAGER1, CategoriaObjecte::ASTRE_ARTIFICIAL, 100);
+	configurarMetadades(CB_VOYAGER2, CategoriaObjecte::ASTRE_ARTIFICIAL, 101);
 
 	// Càrrega de textures difuses compartides via GestorRecursos (zero duplicacio en VRAM entre escenaris)
 	m_objectList[CB_SUN]->m_textureID     = GestorRecursos::ObtenirTextura2D("textures/sun/2k_sun.jpg");
