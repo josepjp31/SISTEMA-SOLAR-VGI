@@ -315,21 +315,36 @@ void Iluminacio(GLint sh_programID, char ilumin, bool ifix, bool ilu2sides, bool
 // -------- Entorn VGI: PERSPECTIVA (Funcions Projeccio_Perspectiva i Vista_Esferica)
 
 // Projeccio_Perspectiva: Definició Viewport i gluPerspective
-glm::mat4 Projeccio_Perspectiva(GLuint sh_programID, int minx,int miny,GLsizei w,GLsizei h,double zoom)
+glm::mat4 Projeccio_Perspectiva(GLuint sh_programID, int minx,int miny,GLsizei w,GLsizei h,double zoom)//ZOOM
 {
 	glm::mat4 MatriuProjeccio(1.0);
 
-// Definició Viewport
-	glViewport(minx,miny,w,h);
-	if (h==0) h=1;
+	// Definició del Viewport
+	glViewport(minx, miny, w, h);
+	if (h == 0) h = 1;
 
-// PROJECCIO PERSPECTIVA.Definim volum de visualització adaptant-lo 
-//							a les mides actuals de la finestra windows. Amb glm::perspective()
-	if (w >= h) MatriuProjeccio = glm::perspective(glm::radians(60.0), 1.0 * w / h, p_near, p_far);
-		else MatriuProjeccio = glm::perspective(glm::radians(60.0), 1.0 * w / h, p_near, p_far);
+	// Pla de retall proper adaptat a la distància de la càmera
+	double nearPlane = zoom * 0.001;
 
-// Pas Matriu a shader
-	glUniformMatrix4fv(glGetUniformLocation(sh_programID, "projectionMatrix"), 1, GL_FALSE, &MatriuProjeccio[0][0]);
+	// Evitem valors nuls o excessivament petits
+	if (nearPlane < 0.0000001)
+		nearPlane = 0.0000001;
+
+	// Projecció perspectiva
+	MatriuProjeccio = glm::perspective(
+		glm::radians(60.0),
+		1.0 * w / h,
+		nearPlane,
+		p_far
+	);
+
+	// Pas de la matriu al shader
+	glUniformMatrix4fv(
+		glGetUniformLocation(sh_programID, "projectionMatrix"),
+		1,
+		GL_FALSE,
+		&MatriuProjeccio[0][0]
+	);
 
 	return MatriuProjeccio;
 }
@@ -347,7 +362,8 @@ glm::mat4 Vista_Esferica(GLuint sh_programID,CEsfe3D opv,char VPol,bool pant,CPu
 	glm::mat4 TransMatrix(1.0);	// Matrius Traslació
 
 // Rectificar paràmetre R si negatiu.
-	if (opv.R < p_near * 2.0) opv.R = p_near * 2.0;
+	if (opv.R < 1e-8) //ZOOM
+		opv.R = 1e-8;
 
 // Conversió angles radians -> graus
 	opv.alfa=opv.alfa*PI/180;

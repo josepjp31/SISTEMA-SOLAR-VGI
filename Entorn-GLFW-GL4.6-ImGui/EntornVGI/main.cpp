@@ -475,23 +475,51 @@ struct LimitsCameraCos {
 	double pasZoom;
 };
 
-static LimitsCameraCos CalcularLimitsCameraPerCos(CelestialBodyId id, double radiCos)
+static LimitsCameraCos CalcularLimitsCameraPerCos(CelestialBodyId id, double radiCos)//ZOOM
 {
-	// Proteccio davant radis molt petits o nuls (ex. sondes o escala real en UA)
-	const double radiSegur = std::max(radiCos, 0.0005);
-
 	LimitsCameraCos lim;
-	if (id == CB_SUN) {
-		lim.distDefecte = std::max(radiSegur * 8.5, 140.0);
-		lim.minR        = std::max(radiSegur * 2.2, 2.0);
-		lim.maxR        = std::max(radiSegur * 60.0, 1200.0);
-		lim.pasZoom     = std::max(radiSegur * 0.35, 0.5);
-	} else {
-		lim.distDefecte = radiSegur * 4.5;
-		lim.minR        = std::max(radiSegur * 1.8, p_near * 10.0);
-		lim.maxR        = std::max(radiSegur * 250.0, 800.0);
-		lim.pasZoom     = std::max(radiSegur * 0.35, 0.02);
+
+	// MODE D'ESCALA REAL
+	if (g_EstatSimulador.modeActual == ModeSimulacio::ESCALA_REAL)
+	{
+		const double radiSegur = std::max(radiCos, 1e-10);
+
+		if (id == CB_SUN)
+		{
+			lim.distDefecte = radiSegur * 8.5;
+			lim.minR = radiSegur * 2.2;
+			lim.maxR = std::max(radiSegur * 60.0, 1200.0);
+			lim.pasZoom = radiSegur * 0.15;
+		}
+		else
+		{
+			lim.distDefecte = radiSegur * 4.5;
+			lim.minR = std::max(radiSegur * 1.8, 1e-9);
+			lim.maxR = std::max(radiSegur * 250.0, 800.0);
+			lim.pasZoom = std::max(radiSegur * 0.15, 1e-9);
+		}
 	}
+	// MODE INTUÏTIU
+	else
+	{
+		const double radiSegur = std::max(radiCos, 0.0005);
+
+		if (id == CB_SUN)
+		{
+			lim.distDefecte = std::max(radiSegur * 8.5, 140.0);
+			lim.minR = std::max(radiSegur * 2.2, 2.0);
+			lim.maxR = std::max(radiSegur * 60.0, 1200.0);
+			lim.pasZoom = std::max(radiSegur * 0.35, 0.5);
+		}
+		else
+		{
+			lim.distDefecte = radiSegur * 4.5;
+			lim.minR = std::max(radiSegur * 1.8, p_near * 2.0);
+			lim.maxR = std::max(radiSegur * 250.0, 800.0);
+			lim.pasZoom = std::max(radiSegur * 0.35, 0.02);
+		}
+	}
+
 	return lim;
 }
 
@@ -1473,7 +1501,7 @@ void OnMouseMove(GLFWwindow* window, double xpos, double ypos)
 		girn.cy = m_PosEAvall.y - ypos;
 
 		// Gir horitzontal
-		angleMilano -= girn.cx * 0.2f;
+		angleMilano += girn.cx * 0.2f;
 
 		// Inclinació vertical
 		inclinacioMilano += girn.cy * 0.2f;
