@@ -9,12 +9,12 @@ enum CelestialBodyId {
     CB_MERCURY = 199,
     CB_VENUS = 299,
     CB_EARTH = 399,
-    CB_MARS = 4,            //Look out for non-hundred id, these mean they are BARYCENTER id.
+    CB_MARS = 499,            //Look out for non-hundred id, these mean they are BARYCENTER id.
     // --- OUTER PLANETS---
-    CB_JUPITER = 5,
-    CB_SATURN = 6,
-    CB_URANUS = 7,
-    CB_NEPTUNE = 8,
+    CB_JUPITER = 599,
+    CB_SATURN = 699,
+    CB_URANUS = 799,
+    CB_NEPTUNE = 899,
     // --- DWARF PLANETS ---
     CB_CERES = 2000001,
     CB_PLUTO = 999,
@@ -69,10 +69,10 @@ CState3D mulState(CState3D& state, double val);
 CState3D getCBstate(CelestialBodyId body, CelestialBodyId origin, double et);
 glm::mat4 getCBposMat(CelestialBodyId body, CelestialBodyId origin, double et);
 glm::mat4 getCBrotMat(CelestialBodyId body, double et);
+double getCB_radii(CelestialBodyId body);
 
 std::vector<CState3D> getOrbitStates(CelestialBodyId body, double et, int nStates);
 
-//glm::mat4 getCB_radii(CelestialBodyId body);
 
 void loadCspiceKernels();
 void unloadCspiceKernels();

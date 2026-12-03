@@ -2744,8 +2744,8 @@ CVAO load_Hermitte_Curve_VAO(int nptsCorba, CPunt3D ctr_points[MAX_PATCH_CORBA],
 CVAO load_Hermitte_Curve_EBO(int nptsCorba, CPunt3D ctr_points[MAX_PATCH_CORBA], float pas);
 
 void draw_Hermitte_Curve(int nptsCorba, CState3D ctr_points[MAX_PATCH_CORBA], float pas);
-CVAO load_Hermitte_Curve_VAO(int nptsCorba, CState3D ctr_points[MAX_PATCH_CORBA], float pas);
-CVAO load_Hermitte_Curve_EBO(int nptsCorba, CState3D ctr_points[MAX_PATCH_CORBA], float pas);
+CVAO load_Hermitte_Curve_VAO(int nptsCorba, std::vector<CState3D> ctr_points, float pas);
+CVAO load_Hermitte_Curve_EBO(int nptsCorba, std::vector<CState3D> ctr_points, float pas);
 
 void draw_TFHermitte_Curve(GLuint sh_programID, CPunt3D* ctr_points, int nptsCorba, float pas);
 CPunt3D Punt_Corba_Hermitte(float t, CPunt3D* ctr);

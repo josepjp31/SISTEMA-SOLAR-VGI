@@ -21,6 +21,8 @@
 #include "InterficieUI.h"
 #include <thread>
 #include <atomic>
+#include <limits>
+#include "colisions.h"
 
 // Escenari actiu i llista d'escenaris reservats a main():
 // - escenaris[0]: Mode Didactic / Intuitiu
@@ -37,6 +39,15 @@ glm::vec3 posMilano(120.0f, 0.0f, 0.0f);
 float angleMilano = 0.0f;
 float velocitatMilano = 0.5f;
 float inclinacioMilano = 0.0f;
+
+static bool CalcularLimitsMilano(glm::vec3& minLocal, glm::vec3& maxLocal);
+bool ComprovarColisioMilano();
+
+glm::vec3 g_milanoMinLocal(0.0f);
+glm::vec3 g_milanoMaxLocal(0.0f);
+bool g_milanoBoundsValid = false;
+glm::vec3 posMilanoInicial(0.0f);
+
 
 void InitGL()
 {
@@ -438,6 +449,16 @@ static void FinalitzarCarregaCoetGPU(bool esperarSiCal)
 
 	if (g_coetPreloadSuccess.load())
 	{
+
+		// Calcular i guardar els limits locals de la Milano
+		g_milanoBoundsValid = CalcularLimitsMilano(
+			g_milanoMinLocal,
+			g_milanoMaxLocal
+		);
+
+		if (!g_milanoBoundsValid)
+			printf("No s'han pogut calcular els limits de la Milano!\n");
+
 		ObOBJ = new COBJModel;
 		int error = ObOBJ->UploadFromCPU(g_coetPreloadData);
 		if (error == 0)
@@ -466,6 +487,41 @@ static void AssegurarCoetCarregat()
 	FinalitzarCarregaCoetGPU(true);
 }
 
+// Calcula els limits locals de la Milano a partir dels seus vertexs
+static bool CalcularLimitsMilano(glm::vec3& minLocal, glm::vec3& maxLocal)
+{
+	// Comprovar que les dades de precarrega son valides
+	if (!g_coetPreloadData.valid)
+		return false;
+
+	// Inicialitzar els limits
+	minLocal = glm::vec3(std::numeric_limits<float>::max());
+	maxLocal = glm::vec3(std::numeric_limits<float>::lowest());
+
+	bool hiHaVertexs = false;
+
+	// Recorrer tots els submeshes del model
+	for (const auto& submesh : g_coetPreloadData.submeshes)
+	{
+		// Recorrer tots els vertexs de cada submesh
+		for (const auto& vertex : submesh.vertices)
+		{
+			glm::vec3 posicio(
+				vertex.px,
+				vertex.py,
+				vertex.pz
+			);
+
+			minLocal = glm::min(minLocal, posicio);
+			maxLocal = glm::max(maxLocal, posicio);
+
+			hiHaVertexs = true;
+		}
+	}
+
+	return hiHaVertexs;
+}
+
 // Resol la posició en coordenades del món, el radi visual d'enquadrament i el nom
 // de qualsevol astre observable dins escenariActual.
 static bool ObtenirDadesEnfocament(const Escenari* escenari, CelestialBodyId id,
@@ -492,23 +548,51 @@ struct LimitsCameraCos {
 	double pasZoom;
 };
 
-static LimitsCameraCos CalcularLimitsCameraPerCos(CelestialBodyId id, double radiCos)
+static LimitsCameraCos CalcularLimitsCameraPerCos(CelestialBodyId id, double radiCos)//ZOOM
 {
-	// Proteccio davant radis molt petits o nuls (ex. sondes o escala real en UA)
-	const double radiSegur = std::max(radiCos, 0.0005);
-
 	LimitsCameraCos lim;
-	if (id == CB_SUN) {
-		lim.distDefecte = std::max(radiSegur * 8.5, 140.0);
-		lim.minR        = std::max(radiSegur * 2.2, 2.0);
-		lim.maxR        = std::max(radiSegur * 60.0, 1200.0);
-		lim.pasZoom     = std::max(radiSegur * 0.35, 0.5);
-	} else {
-		lim.distDefecte = radiSegur * 4.5;
-		lim.minR        = std::max(radiSegur * 1.8, p_near * 10.0);
-		lim.maxR        = std::max(radiSegur * 250.0, 800.0);
-		lim.pasZoom     = std::max(radiSegur * 0.35, 0.02);
+
+	// MODE D'ESCALA REAL
+	if (g_EstatSimulador.modeActual == ModeSimulacio::ESCALA_REAL)
+	{
+		const double radiSegur = std::max(radiCos, 1e-10);
+
+		if (id == CB_SUN)
+		{
+			lim.distDefecte = radiSegur * 8.5;
+			lim.minR = radiSegur * 2.2;
+			lim.maxR = std::max(radiSegur * 60.0, 1200.0);
+			lim.pasZoom = radiSegur * 0.15;
+		}
+		else
+		{
+			lim.distDefecte = radiSegur * 4.5;
+			lim.minR = std::max(radiSegur * 1.8, 1e-9);
+			lim.maxR = std::max(radiSegur * 250.0, 800.0);
+			lim.pasZoom = std::max(radiSegur * 0.15, 1e-9);
+		}
 	}
+	// MODE INTUÏTIU
+	else
+	{
+		const double radiSegur = std::max(radiCos, 0.0005);
+
+		if (id == CB_SUN)
+		{
+			lim.distDefecte = std::max(radiSegur * 8.5, 140.0);
+			lim.minR = std::max(radiSegur * 2.2, 2.0);
+			lim.maxR = std::max(radiSegur * 60.0, 1200.0);
+			lim.pasZoom = std::max(radiSegur * 0.35, 0.5);
+		}
+		else
+		{
+			lim.distDefecte = radiSegur * 4.5;
+			lim.minR = std::max(radiSegur * 1.8, p_near * 2.0);
+			lim.maxR = std::max(radiSegur * 250.0, 800.0);
+			lim.pasZoom = std::max(radiSegur * 0.35, 0.02);
+		}
+	}
+
 	return lim;
 }
 
@@ -586,7 +670,7 @@ void SincronitzarEstatSimuladorAmbOpenGL()
 		{
 			if (!escenariActual->esInicialitzat()) {
 				GestorRecursos::FinalitzarPrecarregaGPU();
-				escenariActual->creaEscenari(shader_programID, shader_programIDNormalMap);
+				escenariActual->creaEscenari(shader_programID, shader_programIDNormalMap, g_EstatSimulador.modeActual == ModeSimulacio::ESCALA_REAL);
 			}
 			g_EstatSimulador.recalculEfemeridesNecessari = true;
 		}
@@ -634,7 +718,7 @@ void SincronitzarEstatSimuladorAmbOpenGL()
 			escenariActual = &escenaris[idxNou];
 			if (!escenariActual->esInicialitzat()) {
 				GestorRecursos::FinalitzarPrecarregaGPU();
-				escenariActual->creaEscenari(shader_programID, shader_programIDNormalMap);
+				escenariActual->creaEscenari(shader_programID, shader_programIDNormalMap, g_EstatSimulador.modeActual == ModeSimulacio::ESCALA_REAL);
 			}
 		}
 
@@ -942,19 +1026,22 @@ void OnPaint(GLFWwindow* window)
 			// Càmera de seguiment de la Milano (tercera persona)
 			float angleRad = glm::radians(angleMilano);
 			//COET
-			// Direcció cap a la qual apunta la nau
+			// Direcció cap a la qual apunta la nau //seguiment camera
+			float inclinacioRad = glm::radians(inclinacioMilano);
+
+			// Direcció completa de la nau, incloent-hi la inclinació vertical
 			glm::vec3 direccio(
-				cos(angleRad),
-				sin(angleRad),
-				0.0f
+				cos(angleRad) * cos(inclinacioRad),
+				sin(angleRad) * cos(inclinacioRad),
+				sin(inclinacioRad)
 			);
 
 			// Posició de la càmera: darrere i una mica per sobre
 			glm::vec3 cameraPos =
-				posMilano - direccio * 35.0f + glm::vec3(0.0f, 0.0f, 5.0f);
+				posMilano - direccio * 8.0f + glm::vec3(0.0f, 0.0f, 0.0f);
 
 			// Punt cap on mira la càmera
-			glm::vec3 puntMirada = posMilano + direccio * 8.0f + glm::vec3(0.0f, 0.0f, 2.0f);
+			glm::vec3 puntMirada = posMilano + direccio * 3.0f + glm::vec3(0.0f, 0.0f, -3.0f);
 
 			// Crear la nova càmera
 			ViewMatrix = glm::lookAt(
@@ -1131,6 +1218,15 @@ void OnCameraNavega()
 	if (projeccio != ORTO || projeccio != CAP)
 	{
 		camera = CAM_NAVEGA;
+		// Situar la Milano a prop de la Terra
+		glm::vec3 posTerra(0.0f);
+		double radiTerra = 1.0;
+
+		if (ObtenirDadesEnfocament(escenariActual, CB_EARTH, posTerra, radiTerra))
+		{
+			posMilano = posTerra + glm::vec3((float)(radiTerra * 3.0), 0.0f, 0.0f);
+			posMilanoInicial = posMilano;
+		}
 		// Carregar la Milano automàticament si encara no està carregada
 		AssegurarCoetCarregat();
 		// Desactivació de zoom, mobil, Transformacions Geomètriques via mouse i pan 
@@ -1420,6 +1516,49 @@ void Teclat_Navega(int key, int action)
 		posMilano.z -= pas;
 		break;
 	}
+	// Si hi ha una col·lisió, tornar a la posició inicial
+	if (ComprovarColisioMilano())
+	{
+		posMilano = posMilanoInicial;
+	}
+}
+
+bool ComprovarColisioMilano()
+{
+	if (escenariActual == nullptr || !g_milanoBoundsValid)
+		return false;
+
+	// Construir la mateixa matriu que s'utilitza per dibuixar la Milano
+	glm::mat4 model = glm::translate(GTMatrix, posMilano);
+
+	float angleRad = glm::radians(angleMilano);
+	glm::vec3 eixPitch(-sin(angleRad), cos(angleRad), 0.0f);
+
+	model = glm::rotate(model, glm::radians(-inclinacioMilano), eixPitch);
+	model = glm::rotate(model, glm::radians(angleMilano), glm::vec3(0, 0, 1));
+
+	glm::vec3 centreModel(5.05f, 0.71f, -7.55f);
+	model = glm::translate(model, centreModel);
+	model = glm::rotate(model, glm::radians(90.0f), glm::vec3(0, 0, 1));
+	model = glm::rotate(model, glm::radians(180.0f), glm::vec3(0, 1, 0));
+	model = glm::rotate(model, glm::radians(-90.0f), glm::vec3(1, 0, 0));
+	model = glm::scale(model, glm::vec3(0.2f));
+	model = glm::translate(model, -centreModel);
+
+	BoundingBox caixaMilano = creaBoundingBox(
+		model, g_milanoMinLocal, g_milanoMaxLocal
+	);
+
+	std::vector<BoundingSphere> esferes =
+		obtenirEsferesEscenari(escenariActual);
+
+	for (const BoundingSphere& esfera : esferes)
+	{
+		if (colisioAABBEsfera(caixaMilano, esfera))
+			return true;
+	}
+
+	return false;
 }
 
 
@@ -1542,7 +1681,7 @@ void OnMouseMove(GLFWwindow* window, double xpos, double ypos)
 		girn.cy = m_PosEAvall.y - ypos;
 
 		// Gir horitzontal
-		angleMilano -= girn.cx * 0.2f;
+		angleMilano += girn.cx * 0.2f;
 
 		// Inclinació vertical
 		inclinacioMilano += girn.cy * 0.2f;

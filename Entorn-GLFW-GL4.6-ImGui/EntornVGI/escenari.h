@@ -6,6 +6,7 @@
 #include <vector>
 #include "CelestialBodyData.h"
 #include "GestorRecursos.h"
+#include "objLoader.h"
 
 // Categoria astronomica/tecnica per agrupar l'objecte als menus i gestionar l'enfocament
 enum class CategoriaObjecte {
@@ -217,6 +218,76 @@ public:
 	void update(double tempsJ2000, const glm::mat4& matriuPare) override;
 };
 
+class EsferaReal : public Object
+{
+public:
+	double& m_radiCos = m_scale;
+	CVAO m_orbitVAO;
+
+	//EsferaInt() {}
+	EsferaReal(const std::string& nom, CelestialBodyId id, double radii = 0.0) :
+		Object(nom, radii)
+	{
+		m_id = id;
+	}
+
+	~EsferaReal() {
+		if (m_orbitVAO.vaoId != 0)
+		{
+			glBindVertexArray(m_orbitVAO.vaoId);
+			glDisableVertexAttribArray(0);
+			glDisableVertexAttribArray(1);
+			glDisableVertexAttribArray(2);
+			glDisableVertexAttribArray(3);
+
+			glBindBuffer(GL_ARRAY_BUFFER, 0);
+			glDeleteBuffers(1, &m_orbitVAO.vboId);
+			glDeleteBuffers(1, &m_orbitVAO.eboId);
+
+			glBindVertexArray(0);
+			glDeleteVertexArrays(1, &m_orbitVAO.vaoId);
+
+			m_orbitVAO.vaoId = 0;
+			m_orbitVAO.vboId = 0;
+			m_orbitVAO.eboId = 0;
+			m_orbitVAO.nVertexs = 0;
+			m_orbitVAO.nIndices = 0;
+		}
+	}
+
+	void drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare) override;
+	void update(double tempsJ2000, const glm::mat4& matriuPare) override;
+
+};
+// Objecte real carregat des d'un .obj (Voyager, sondes...). Posicio real amb SPICE.
+class ModelReal : public Object
+{
+public:
+	COBJModel* m_model = nullptr;
+	glm::vec3 m_centreModel;	// Centre geometric de l'OBJ, per centrar-lo a l'origen
+	float m_escalaModel;		// Escala visual: a mida real (uns 4 m) seria invisible
+	bool m_teDades = false;		// false si SPICE no te dades per a aquesta data
+	CelestialBodyId m_objectiuAntena = CB_EARTH;	// Cos cap on apunta l'antena (la Voyager real apunta a la Terra)
+	glm::vec3 m_dirAntena = glm::vec3(0.0f, 0.0f, 1.0f);	// Direccio (unitaria) de la nau cap a l'objectiu, calculada a update()
+
+	ModelReal(const std::string& nom, CelestialBodyId id, const char* fitxerOBJ, glm::vec3 centre, float escala)
+		: Object(nom, escala), m_centreModel(centre), m_escalaModel(escala)
+	{
+		m_id = id;
+		m_model = new COBJModel;
+		char ruta[_MAX_PATH];
+		strcpy_s(ruta, fitxerOBJ);
+		if (m_model->LoadModel(ruta) != 0) {
+			fprintf(stderr, "No s'ha pogut carregar: %s\n", fitxerOBJ);
+			delete m_model; m_model = nullptr;
+		}
+	}
+	~ModelReal() { delete m_model; }
+
+	void drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare) override;
+	void update(double tempsJ2000, const glm::mat4& matriuPare) override;
+};
+
 // Gestió de l'escenari complet del Sistema Solar (cossos, òrbites, textures i actualització orbital)
 class Escenari
 {
@@ -229,7 +300,7 @@ public:
 	Escenari& operator=(const Escenari&) = delete;
 
 	// Inicialitza VAO, textures i cossos del sistema solar vinculant-los als shaders actius (cridat des de la UI en triar/canviar mode)
-	void creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID);
+	void creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,bool escalaReal);//CANVI_ESCENARIS
 
 	// Renderitza els cossos celestes, l'anell de Saturn i les orbites (controlades pel flag mostrarOrbites de la UI)
 	void dibuixaEscenari(GLuint sh_programID, GLuint shaderNormalMapID, glm::mat4 MatriuVista, glm::mat4 MatriuTG, bool sw_mat[5], bool mostrarOrbites = true, const ParametresIluminacioEscenari* ilum = nullptr);
@@ -269,6 +340,8 @@ public:
 		roots.clear();
 
 		m_inicialitzat = false;
+		unloadCspiceKernels();
+
 	}
 
 	bool m_inicialitzat = false; // Evita recrear i filtrar textures/objectes si l'escenari ja esta carregat

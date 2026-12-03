@@ -1,4 +1,4 @@
-Summary for: de440.bsp   1124 MB
+Summary for: de440.bsp   124 MB
  
 Bodies: MERCURY BARYCENTER (1) w.r.t. SOLAR SYSTEM BARYCENTER (0)
         VENUS BARYCENTER (2) w.r.t. SOLAR SYSTEM BARYCENTER (0)

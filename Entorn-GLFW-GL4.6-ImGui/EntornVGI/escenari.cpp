@@ -3,7 +3,6 @@
 #include <cmath>
 #include <vector>
 
-
 // Activa el shader objectiu nomes si es diferent del shader actual per evitar glUseProgram redundants
 static void activarShaderSiCal(ContextRenderEscenari& ctx, GLuint shaderObjectiu)
 {
@@ -289,6 +288,214 @@ void AnellInt::drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPar
 			o->drawObject(ctx, m_trMatrix);
 }
 
+void EsferaReal::drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare)
+{
+
+	// 1. DIBUIXAR L'ÒRBITA (nomes si mostrarOrbites esta actiu a la UI i el cos te orbita)
+	if (ctx.mostrarOrbites)
+	{
+		activarShaderSiCal(ctx, ctx.shaderPhongID);
+		const CacheUniformsShader* cacheOrb = ctx.cacheActual();
+
+		// Pla orbital inclinat respecte al sistema de referencia del pare
+		// !!!!!!!! HAURIA DE SER MatriuTG crec. cada objecte de spice es dibuixa independent
+		glm::mat4 matriuOrb = glm::mat4(1.0);
+
+		if (cacheOrb) {
+			if (cacheOrb->locTextur != -1)            glUniform1i(cacheOrb->locTextur, GL_FALSE);
+			if (cacheOrb->locSwMaterial != -1)        glUniform1i(cacheOrb->locSwMaterial, GL_FALSE);
+			if (cacheOrb->locSwIntensity != -1)       glUniform4i(cacheOrb->locSwIntensity, GL_TRUE, GL_FALSE, GL_FALSE, GL_FALSE);
+			if (cacheOrb->locUseNormalMatrixPV != -1) glUniform1i(cacheOrb->locUseNormalMatrixPV, GL_FALSE);
+			if (cacheOrb->locModelMatrix != -1)       glUniformMatrix4fv(cacheOrb->locModelMatrix, 1, GL_FALSE, &matriuOrb[0][0]);
+		}
+
+		if (m_orbitVAO.vaoId != 0) {
+			glBindVertexArray(m_orbitVAO.vaoId);
+			//glBindBuffer(GL_ARRAY_BUFFER, vboId);
+			glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_orbitVAO.eboId);
+			glDrawElements(GL_LINES, m_orbitVAO.nIndices, GL_UNSIGNED_INT, 0);
+			glBindVertexArray(0);
+		}
+
+	}
+
+	// 2. MATRIU DE MODEL DEL PROPI COS (usa m_trMatrix ja calculada a update() abans de la camera)
+	glm::mat4 ModelMatrix = glm::scale(m_trMatrix, vec3(m_radiCos));
+
+	// 3. SELECCIÓ DE SHADER (normal mapping si disposa de mapa normal valid)
+	const bool usaNormalMap = (m_normalMapID != 0 && ctx.shaderNormalMapID != 0);
+	activarShaderSiCal(ctx, usaNormalMap ? ctx.shaderNormalMapID : ctx.shaderPhongID);
+	const CacheUniformsShader* cache = ctx.cacheActual();
+
+	// 4. CONFIGURACIÓ DE MATRIUS (incloent normalMatrixPV precalculada a CPU), TEXTURA DIFUSA I MAPA NORMAL
+	if (cache) {
+		if (cache->locModelMatrix != -1)
+			glUniformMatrix4fv(cache->locModelMatrix, 1, GL_FALSE, &ModelMatrix[0][0]);
+
+		if (cache->locUseNormalMatrixPV != -1 && cache->locUNormalMatrixPV != -1) {
+			glm::mat3 normalMatPV = glm::mat3(glm::transpose(glm::inverse(ctx.matriuVista * ModelMatrix)));
+			glUniform1i(cache->locUseNormalMatrixPV, GL_TRUE);
+			glUniformMatrix3fv(cache->locUNormalMatrixPV, 1, GL_FALSE, &normalMatPV[0][0]);
+		}
+
+		if (m_textureID != 0)
+		{
+			glActiveTexture(GL_TEXTURE0);
+			glBindTexture(GL_TEXTURE_2D, m_textureID);
+			if (cache->locTextur != -1)  glUniform1i(cache->locTextur, GL_TRUE);
+			if (cache->locTexture0 != -1) glUniform1i(cache->locTexture0, 0);
+		}
+		else
+		{
+			if (cache->locTextur != -1) glUniform1i(cache->locTextur, GL_FALSE);
+		}
+
+		if (usaNormalMap)
+		{
+			glActiveTexture(GL_TEXTURE1);
+			glBindTexture(GL_TEXTURE_2D, m_normalMapID);
+			if (cache->locNormalMap != -1) glUniform1i(cache->locNormalMap, 1);
+		}
+
+		// Combinar m_sw_mat de l'objecte amb les opcions globals del menu Visualitzacio
+		bool swMatCombinat[5] = {
+			m_sw_mat[0] && ctx.iluminacioSolar,
+			ctx.vistaClara,
+			ctx.sw_mat[2],
+			ctx.sw_mat[3],
+			m_sw_mat[4]
+		};
+
+		aplicarMaterialCache(*cache, swMatCombinat);
+	}
+
+	// 5. DIBUIXAR L'ESFERA
+	draw_TriEBO_Object(GLU_SPHERE);
+
+	// Restaurar estat de textures i normal matrix per seguretat
+	if (cache && cache->locUseNormalMatrixPV != -1)
+		glUniform1i(cache->locUseNormalMatrixPV, GL_FALSE);
+
+	if (usaNormalMap)
+	{
+		glActiveTexture(GL_TEXTURE1);
+		glBindTexture(GL_TEXTURE_2D, 0);
+	}
+	if (m_textureID != 0)
+	{
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, 0);
+		if (cache && cache->locTextur != -1) glUniform1i(cache->locTextur, GL_FALSE);
+	}
+
+	// 6. DIBUIXAR ELS FILLS (satèl·lits, anells, etc.) AMB LA POSICIÓ DEL PARE
+	for (Object* o : m_sons)
+		if (o)
+			o->drawObject(ctx, m_trMatrix);
+}
+
+void EsferaReal::update(double tempsJ2000, const glm::mat4& matriuPare)
+{
+	CState3D state = getCBstate(m_id, globalSystemOrigin, tempsJ2000);
+	mulState(state, KM_TO_AU);
+	glm::vec3 pos(state.x, state.y, state.z);
+	m_trMatrix = glm::mat4(1.0); // !!!! 1.0 Deberia ser la matriuTG GLOBAL, no la del padre, ya que spice ya calcula la dirección i rotación general.
+	m_trMatrix = glm::translate(m_trMatrix, pos);
+	m_trMatrix = m_trMatrix * getCBrotMat(m_id, tempsJ2000);
+
+	std::vector<CState3D> ps;
+	ps = getOrbitStates(m_id, tempsJ2000, 20);
+	if (!ps.empty())
+	{
+		if (m_orbitVAO.vaoId != 0)
+		{
+			glBindVertexArray(m_orbitVAO.vaoId);
+			glDisableVertexAttribArray(0);
+			glDisableVertexAttribArray(1);
+			glDisableVertexAttribArray(2);
+			glDisableVertexAttribArray(3);
+			glBindBuffer(GL_ARRAY_BUFFER, 0);
+			glDeleteBuffers(1, &m_orbitVAO.vboId);
+			glDeleteBuffers(1, &m_orbitVAO.eboId);
+			glBindVertexArray(0);
+			glDeleteVertexArrays(1, &m_orbitVAO.vaoId);
+			m_orbitVAO.vaoId = 0;
+			m_orbitVAO.vboId = 0;
+			m_orbitVAO.eboId = 0;
+			m_orbitVAO.nVertexs = 0;
+			m_orbitVAO.nIndices = 0;
+		}
+
+		m_orbitVAO = load_Hermitte_Curve_EBO(ps.size(), ps, 0.2f);
+	}
+
+	for (Object* son : m_sons)
+		if (son) son->update(tempsJ2000, m_trMatrix);
+}
+
+void ModelReal::update(double tempsJ2000, const glm::mat4& matriuPare)
+{
+	CState3D s = getCBstate(m_id, globalSystemOrigin, tempsJ2000);
+	m_teDades = (s.x != 0.0 || s.y != 0.0 || s.z != 0.0);	// SPICE torna 0 si no hi ha dades
+	mulState(s, KM_TO_AU);
+	m_trMatrix = glm::translate(glm::mat4(1.0f), glm::vec3(s.x, s.y, s.z));
+	m_mostrarEtiqueta = m_teDades;	// Sense dades (abans del llancament) no es mostra l'etiqueta al centre del Sol
+
+	// Direccio cap a l'objectiu de l'antena (Terra). Es calcula en double: a 160 UA el float perd precisio
+	if (m_teDades) {
+		CState3D obj = getCBstate(m_objectiuAntena, globalSystemOrigin, tempsJ2000);
+		mulState(obj, KM_TO_AU);
+		glm::dvec3 d(obj.x - s.x, obj.y - s.y, obj.z - s.z);
+		if (glm::length(d) > 1e-12) m_dirAntena = glm::vec3(glm::normalize(d));
+	}
+
+	for (Object* son : m_sons)
+		if (son) son->update(tempsJ2000, m_trMatrix);
+}
+
+void ModelReal::drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare)
+{
+	if (m_model == nullptr || !m_teDades) return;
+
+	activarShaderSiCal(ctx, ctx.shaderPhongID);
+	const CacheUniformsShader* cache = ctx.cacheActual();
+	if (!cache) return;
+
+	// Orientacio: l'antena del model apunta a +Y (eix de la parabolica). Construim una base
+	// on +Y del model = direccio cap a la Terra, i +Z del model queda el mes amunt possible (eix Z del mon)
+	glm::vec3 eixY = m_dirAntena;
+	glm::vec3 amunt = (fabs(eixY.z) > 0.99f) ? glm::vec3(1.0f, 0.0f, 0.0f) : glm::vec3(0.0f, 0.0f, 1.0f);
+	glm::vec3 eixX = glm::normalize(glm::cross(eixY, amunt));
+	glm::vec3 eixZ = glm::cross(eixX, eixY);
+	glm::mat4 rotAntena(glm::vec4(eixX, 0.0f), glm::vec4(eixY, 0.0f), glm::vec4(eixZ, 0.0f), glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
+
+	// Ordre: posicio -> orientacio cap a la Terra -> escala -> centrar
+	glm::mat4 M = m_trMatrix;
+	M = M * rotAntena;
+	M = glm::scale(M, glm::vec3(m_escalaModel));
+	M = glm::translate(M, -m_centreModel);
+
+	if (cache->locModelMatrix != -1)
+		glUniformMatrix4fv(cache->locModelMatrix, 1, GL_FALSE, &M[0][0]);
+	if (cache->locUseNormalMatrixPV != -1 && cache->locUNormalMatrixPV != -1) {
+		glm::mat3 nPV = glm::mat3(glm::transpose(glm::inverse(ctx.matriuVista * M)));
+		glUniform1i(cache->locUseNormalMatrixPV, GL_TRUE);
+		glUniformMatrix3fv(cache->locUNormalMatrixPV, 1, GL_FALSE, &nPV[0][0]);
+	}
+
+	// Sense emissio (si no, l'OBJ surt blanc) i textura modulada per la llum
+	if (cache->locSwIntensity != -1) glUniform4i(cache->locSwIntensity, GL_FALSE, ctx.vistaClara, ctx.sw_mat[2], ctx.sw_mat[3]);
+	if (cache->locModulate != -1)    glUniform1i(cache->locModulate, GL_TRUE);
+
+	m_model->draw_TriVAO_OBJ(ctx.shaderPhongID);
+
+	if (cache->locTextur != -1)            glUniform1i(cache->locTextur, GL_FALSE);
+	if (cache->locUseNormalMatrixPV != -1) glUniform1i(cache->locUseNormalMatrixPV, GL_FALSE);
+
+	for (Object* o : m_sons)
+		if (o) o->drawObject(ctx, m_trMatrix);
+}
+
 // creaOrbita: genera un cercle de radi 1 al pla XY com a GL_LINE_LOOP.
 // Abans les orbites eren tors 3D de gruix 0.03: vistes de lluny feien menys d'un pixel d'amplada
 // i el rasteritzador les dibuixava discontinues. Una linia sempre ocupa com a minim 1 pixel continu,
@@ -315,8 +522,7 @@ CVAO creaOrbita()
 	return orbitVAO;
 }
 
-
-void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID)
+void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID, bool escalaReal)//CANVI_ESCENARIS
 {
 	if (m_inicialitzat) return;
 
@@ -336,21 +542,41 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID)
 	// VAOs compartits (creats un sol cop entre escenaris)
 	GestorRecursos::AssegurarVAOsEscenari();
 
+	loadCspiceKernels();
+
 	const double x = 360.0 / 86400; // 360 graus / dies_orbita -> velocitat en graus/dia (1s simulat = 1 dia)
 	const double factorRotacio = 1.0 / 86400;
-	// Posicions i velocitats astronòmiques exactes a l'època J2000.0 (t = 0)
-	m_objectList[CB_SUN] = new EsferaInt("Sol", 16.0, 0.0, 0.00, 0.0, 0.0, 14.184 * factorRotacio, 0.00, 0.00); m_objectList[CB_SUN]->m_sw_mat[0] = true;
-	m_objectList[CB_MERCURY] = new EsferaInt("Mercuri", 2.0, 27.0, 252.25, x / 87.97, 0.0, 6.136 * factorRotacio, 0.03, 7.00);
-	m_objectList[CB_VENUS] = new EsferaInt("Venus", 3.5, 40.0, 181.98, x / 224.70, 0.0, 1.481 * factorRotacio, 177.36, 3.39);
-	m_objectList[CB_EARTH] = new EsferaInt("Terra", 3.7, 55.0, 100.46, x / 365.256, 100.46, 361.015 * factorRotacio, -23.44, 0.00);
-	m_objectList[CB_MARS] = new EsferaInt("Mart", 2.8, 70.0, 355.45, x / 686.98, 0.0, 351.220 * factorRotacio, 25.19, 1.85);
-	m_objectList[CB_JUPITER] = new EsferaInt("Júpiter", 9.0, 105.0, 34.40, x / 4332.59, 0.0, 871.249 * factorRotacio, 3.13, 1.30);
-	m_objectList[CB_SATURN] = new EsferaInt("Saturn", 7.5, 140.0, 49.94, x / 10759.2, 0.0, 818.182 * factorRotacio, 26.73, 2.49);
-	m_objectList[CB_URANUS] = new EsferaInt("Urà", 5.5, 175.0, 313.23, x / 30688.5, 0.0, 501.393 * factorRotacio, 97.77, 0.77);
-	m_objectList[CB_NEPTUNE] = new EsferaInt("Neptú", 5.3, 210.0, 304.88, x / 60195.0, 0.0, 545.455 * factorRotacio, 28.32, 1.77);
-	m_objectList[CB_MOON] = new EsferaInt("Lluna", 1.0, 7.0, 218.32, x / 27.322, 128.32, x / 27.322, 6.68, 5.14);
-	Object* anellSat = new AnellInt("Anells de Saturn", 9.0, 17.5, 26.73);
-
+	Object* anellSat = nullptr;
+	if (escalaReal) {
+		// Posicions i velocitats astronòmiques exactes a l'època J2000.0 (t = 0)
+		m_objectList[CB_SUN] = new EsferaReal("Sol", CB_SUN, getCB_radii(CB_SUN) > 0.0 ? getCB_radii(CB_SUN) : 1.0);
+		m_objectList[CB_SUN]->m_sw_mat[0] = true;	// El Sol emet llum propia (si no, surt negre)
+		m_objectList[CB_MERCURY] = new EsferaReal("Mercuri", CB_MERCURY, getCB_radii(CB_MERCURY) > 0.0 ? getCB_radii(CB_MERCURY) : 1.0);
+		m_objectList[CB_VENUS] = new EsferaReal("Venus", CB_VENUS, getCB_radii(CB_VENUS) > 0.0 ? getCB_radii(CB_VENUS) : 1.0);
+		m_objectList[CB_EARTH] = new EsferaReal("Terra", CB_EARTH, getCB_radii(CB_EARTH) > 0.0 ? getCB_radii(CB_EARTH) : 1.0);
+		m_objectList[CB_MARS] = new EsferaReal("Mart", CB_MARS, getCB_radii(CB_MARS) > 0.0 ? getCB_radii(CB_MARS) : 1.0);
+		m_objectList[CB_JUPITER] = new EsferaReal("Júpiter", CB_JUPITER, getCB_radii(CB_JUPITER) > 0.0 ? getCB_radii(CB_JUPITER) : 1.0);
+		m_objectList[CB_SATURN] = new EsferaReal("Saturn", CB_SATURN, getCB_radii(CB_SATURN) > 0.0 ? getCB_radii(CB_SATURN) : 1.0);
+		m_objectList[CB_URANUS] = new EsferaReal("Urà", CB_URANUS, getCB_radii(CB_URANUS) > 0.0 ? getCB_radii(CB_URANUS) : 1.0);
+		m_objectList[CB_NEPTUNE] = new EsferaReal("Neptú", CB_NEPTUNE, getCB_radii(CB_NEPTUNE) > 0.0 ? getCB_radii(CB_NEPTUNE) : 1.0);
+		m_objectList[CB_MOON] = new EsferaReal("Lluna", CB_MOON, getCB_radii(CB_MOON) > 0.0 ? getCB_radii(CB_MOON) : 1.0);
+		anellSat = new AnellInt("Anells de Saturn", 66900 * KM_TO_AU, 136770 * KM_TO_AU, 26.73);
+	}
+	else
+	{
+		m_objectList[CB_SUN] = new EsferaInt("Sol", 16.0, 0.0, 0.00, 0.0, 0.0, 14.184 * factorRotacio, 0.00, 0.00); m_objectList[CB_SUN]->m_sw_mat[0] = true;
+		m_objectList[CB_SUN]->m_sw_mat[0] = true;	// El Sol emet llum propia (si no, surt negre)
+		m_objectList[CB_MERCURY] = new EsferaInt("Mercuri", 2.0, 27.0, 252.25, x / 87.97, 0.0, 6.136 * factorRotacio, 0.03, 7.00);
+		m_objectList[CB_VENUS] = new EsferaInt("Venus", 3.5, 40.0, 181.98, x / 224.70, 0.0, 1.481 * factorRotacio, 177.36, 3.39);
+		m_objectList[CB_EARTH] = new EsferaInt("Terra", 3.7, 55.0, 100.46, x / 365.256, 100.46, 361.015 * factorRotacio, -23.44, 0.00);
+		m_objectList[CB_MARS] = new EsferaInt("Mart", 2.8, 70.0, 355.45, x / 686.98, 0.0, 351.220 * factorRotacio, 25.19, 1.85);
+		m_objectList[CB_JUPITER] = new EsferaInt("Júpiter", 9.0, 105.0, 34.40, x / 4332.59, 0.0, 871.249 * factorRotacio, 3.13, 1.30);
+		m_objectList[CB_SATURN] = new EsferaInt("Saturn", 7.5, 140.0, 49.94, x / 10759.2, 0.0, 818.182 * factorRotacio, 26.73, 2.49);
+		m_objectList[CB_URANUS] = new EsferaInt("Urà", 5.5, 175.0, 313.23, x / 30688.5, 0.0, 501.393 * factorRotacio, 97.77, 0.77);
+		m_objectList[CB_NEPTUNE] = new EsferaInt("Neptú", 5.3, 210.0, 304.88, x / 60195.0, 0.0, 545.455 * factorRotacio, 28.32, 1.77);
+		m_objectList[CB_MOON] = new EsferaInt("Lluna", 1.0, 7.0, 218.32, x / 27.322, 128.32, x / 27.322, 6.68, 5.14);
+		anellSat = new AnellInt("Anells de Saturn", 9.0, 17.5, 26.73);
+	}
 	// Build scene graph hierarchy
 	m_objectList[CB_SUN]->addSon(m_objectList[CB_MERCURY]);
 	m_objectList[CB_SUN]->addSon(m_objectList[CB_VENUS]);
@@ -363,6 +589,16 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID)
 
 	m_objectList[CB_EARTH]->addSon(m_objectList[CB_MOON]);
 	m_objectList[CB_SATURN]->addSon(anellSat);
+
+	if (escalaReal){
+	// Voyager 1 i 2 (mateix model; posicio real amb SPICE, només en realista)
+	const glm::vec3 centreVoyager(0.0f, 3.48f, 4.25f);
+	const float escalaVoyager = 1e-4f;	// Ajustar a ull
+	m_objectList[CB_VOYAGER1] = new ModelReal("Voyager 1", CB_VOYAGER1, "textures/sondes/voyager/voyager.obj", centreVoyager, escalaVoyager);
+	m_objectList[CB_VOYAGER2] = new ModelReal("Voyager 2", CB_VOYAGER2, "textures/sondes/voyager/voyager.obj", centreVoyager, escalaVoyager);
+
+	}
+
 
 	// Assignacio d'identificadors, categories i ordre determinista als menus
 	auto configurarMetadades = [&](CelestialBodyId id, CategoriaObjecte cat, int ordre) {
@@ -383,6 +619,8 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID)
 	configurarMetadades(CB_SATURN,  CategoriaObjecte::PLANETA,          60);
 	configurarMetadades(CB_URANUS,  CategoriaObjecte::PLANETA,          70);
 	configurarMetadades(CB_NEPTUNE, CategoriaObjecte::PLANETA,          80);
+	configurarMetadades(CB_VOYAGER1, CategoriaObjecte::ASTRE_ARTIFICIAL, 100);
+	configurarMetadades(CB_VOYAGER2, CategoriaObjecte::ASTRE_ARTIFICIAL, 101);
 
 	// Càrrega de textures difuses compartides via GestorRecursos (zero duplicacio en VRAM entre escenaris)
 	m_objectList[CB_SUN]->m_textureID     = GestorRecursos::ObtenirTextura2D("textures/sun/2k_sun.jpg");
