@@ -312,7 +312,7 @@ void EsferaReal::drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuP
 			glBindVertexArray(m_orbitVAO.vaoId);
 			//glBindBuffer(GL_ARRAY_BUFFER, vboId);
 			glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_orbitVAO.eboId);
-			glDrawElements(GL_LINE_LOOP, m_orbitVAO.nIndices, GL_UNSIGNED_INT, 0);
+			glDrawElements(GL_LINES, m_orbitVAO.nIndices, GL_UNSIGNED_INT, 0);
 			glBindVertexArray(0);
 		}
 

@@ -161,6 +161,8 @@ std::vector<CState3D> getOrbitStates(CelestialBodyId body, double et, int nState
     for (int i = 0; i < nStates; i++)
     {
         state = getCBstate(body, props.m_orbitedObject, time);
+        if (state.x == 0 && state.y == 0 && state.z == 0 && state.vx == 0 && state.vy == 0 && state.vz == 0)
+            return states;
         state.x += currentOriginState.x;
         state.y += currentOriginState.y;
         state.z += currentOriginState.z;
