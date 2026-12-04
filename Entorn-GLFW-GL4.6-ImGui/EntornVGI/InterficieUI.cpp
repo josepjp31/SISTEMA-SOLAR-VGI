@@ -801,9 +801,94 @@ static void DibuixarLlistaFocusObjectes(EstatSimulacio& estat, const Escenari* e
     }
 }
 
-// Menú compartit "Temps & Data" disponible tant en Mode Didàctic com en Mode a Escala Real
-static void DibuixarMenuTempsIData(EstatSimulacio& estat, float factorFontMenu)
+// Preset d'una data històrica o astronòmica visible dins el rang dels kernels SPICE (1800-2200)
+struct DataDestacadaPreset {
+    const char* etiqueta;        // Text mostrat al submenú "Dates Destacades"
+    DataHoraSimulacio dataHora;  // Data i hora dins la cobertura d'efemèrides carregada
+    CelestialBodyId cosSuggerit; // Cos a enfocar automàticament si existeix a l'escenari (CB_NONE manté l'actual)
+};
+
+// Comprova si la sonda Voyager indicada disposa d'efemèrides SPICE vàlides a la data sol·licitada
+static bool VoyagerTeDadesEnData(CelestialBodyId id, const DataHoraSimulacio& dt)
 {
+    if (dt.any >= 2100) return false;
+    if (id == CB_VOYAGER1) {
+        if (dt.any > 1977) return true;
+        if (dt.any < 1977) return false;
+        if (dt.mes != 9) return dt.mes > 9;
+        if (dt.dia != 5) return dt.dia > 5;
+        return dt.hora >= 14;
+    }
+    if (id == CB_VOYAGER2) {
+        if (dt.any > 1977) return true;
+        if (dt.any < 1977) return false;
+        if (dt.mes != 8) return dt.mes > 8;
+        if (dt.dia != 20) return dt.dia > 20;
+        if (dt.hora != 15) return dt.hora > 15;
+        return dt.minut >= 35;
+    }
+    return true;
+}
+
+// Aplica una data destacada i reajusta el focus si el cos suggerit és present o si la sonda activa no existeix en aquella època
+static void AplicarDataDestacada(EstatSimulacio& estat, const Escenari* escenari, const DataDestacadaPreset& preset)
+{
+    estat.tempsSimulacio.EstablirDataHora(
+        preset.dataHora.any,
+        preset.dataHora.mes,
+        preset.dataHora.dia,
+        preset.dataHora.hora,
+        preset.dataHora.minut,
+        preset.dataHora.segon
+    );
+    estat.recalculEfemeridesNecessari = true;
+
+    if (preset.cosSuggerit != CB_NONE && escenari != nullptr && escenari->obtenirObjecte(preset.cosSuggerit) != nullptr) {
+        estat.cosEnfocatId = preset.cosSuggerit;
+        estat.origenReferenciaSol = (preset.cosSuggerit == CB_SUN);
+        if (estat.cameraConfig.mode == ModeCamera::GLOBAL_SISTEMA ||
+            estat.cameraConfig.mode == ModeCamera::COET_PRIMERA_PERSONA)
+        {
+            estat.cameraConfig.mode = ModeCamera::ORBITAL_CENTRADOR;
+        }
+        estat.canviCameraPendent = true;
+        InterficieUI::ActualitzarDadesCosActiu(estat, escenari);
+    } else if ((estat.cosEnfocatId == CB_VOYAGER1 || estat.cosEnfocatId == CB_VOYAGER2) &&
+               !VoyagerTeDadesEnData(estat.cosEnfocatId, estat.tempsSimulacio.dataHora))
+    {
+        // Evitar que la càmera quedi enfocada sobre una sonda sense efemèrides abans del seu llançament
+        estat.cosEnfocatId = CB_SUN;
+        estat.origenReferenciaSol = true;
+        estat.canviCameraPendent = true;
+        InterficieUI::ActualitzarDadesCosActiu(estat, escenari);
+    }
+}
+
+// Menú compartit "Temps & Data" disponible tant en Mode Didàctic com en Mode a Escala Real
+static void DibuixarMenuTempsIData(EstatSimulacio& estat, const Escenari* escenari, float factorFontMenu)
+{
+    // Dates verificades dins la cobertura dels kernels SPICE carregats (1800-2200 planetes; 1977-2100 Voyager 1 i 2)
+    static const DataDestacadaPreset kDatesVoyager[] = {
+        { "Llançament Voyager 2 (20 Ago 1977)",             { 1977,  8, 20, 16,  0, 0 }, CB_VOYAGER2 },
+        { "Llançament Voyager 1 (5 Set 1977)",              { 1977,  9,  5, 14,  5, 0 }, CB_VOYAGER1 },
+        { "Voyager 1 — Sobrevol de Júpiter (5 Mar 1979)",   { 1979,  3,  5, 12,  5, 0 }, CB_VOYAGER1 },
+        { "Voyager 1 — Sobrevol de Saturn (12 Nov 1980)",   { 1980, 11, 12, 23, 46, 0 }, CB_VOYAGER1 },
+        { "Voyager 2 — Sobrevol d'Urà (24 Gen 1986)",       { 1986,  1, 24, 18,  0, 0 }, CB_VOYAGER2 },
+        { "Voyager 2 — Sobrevol de Neptú (25 Ago 1989)",    { 1989,  8, 25,  4,  0, 0 }, CB_VOYAGER2 }
+    };
+
+    static const DataDestacadaPreset kDatesAstronomiques[] = {
+        { "Apollo 11 a la Lluna (20 Jul 1969)",             { 1969,  7, 20, 20, 17, 0 }, CB_MOON  },
+        { "Gran Alineació Planetària (10 Mar 1982)",        { 1982,  3, 10, 12,  0, 0 }, CB_NONE  },
+        { "Eclipsi Solar Total (12 Ago 2026)",              { 2026,  8, 12, 17, 30, 0 }, CB_EARTH }
+    };
+
+    auto dibuixarItemData = [&](const DataDestacadaPreset& p) {
+        if (ImGui::MenuItem(p.etiqueta)) {
+            AplicarDataDestacada(estat, escenari, p);
+        }
+    };
+
     if (ImGui::BeginMenu("Temps & Data"))
     {
         ImGui::SetWindowFontScale(factorFontMenu);
@@ -818,18 +903,41 @@ static void DibuixarMenuTempsIData(EstatSimulacio& estat, float factorFontMenu)
         ImGui::Separator();
         if (ImGui::BeginMenu("Dates Destacades")) {
             ImGui::SetWindowFontScale(factorFontMenu);
+
+            ImGui::TextDisabled("Referència");
             if (ImGui::MenuItem("Data i Hora Actual")) {
                 estat.tempsSimulacio.EstablirDataActual();
                 estat.recalculEfemeridesNecessari = true;
+                if ((estat.cosEnfocatId == CB_VOYAGER1 || estat.cosEnfocatId == CB_VOYAGER2) &&
+                    !VoyagerTeDadesEnData(estat.cosEnfocatId, estat.tempsSimulacio.dataHora))
+                {
+                    estat.cosEnfocatId = CB_SUN;
+                    estat.origenReferenciaSol = true;
+                    estat.canviCameraPendent = true;
+                    InterficieUI::ActualitzarDadesCosActiu(estat, escenari);
+                }
             }
+
             if (ImGui::MenuItem("Any 2000 (1 Gen 2000)")) {
                 estat.tempsSimulacio.EstablirJ2000();
                 estat.recalculEfemeridesNecessari = true;
             }
-            if (ImGui::MenuItem("Eclipsi Solar Total (12 Ago 2026)")) {
-                estat.tempsSimulacio.dataHora = { 2026, 8, 12, 17, 30, 0 };
-                estat.recalculEfemeridesNecessari = true;
+
+            // Les sondes Voyager només existeixen al Mode a Escala Real
+            if (estat.modeActual == ModeSimulacio::ESCALA_REAL) {
+                ImGui::Separator();
+                ImGui::TextDisabled("Missions Voyager");
+                for (const DataDestacadaPreset& p : kDatesVoyager) {
+                    dibuixarItemData(p);
+                }
             }
+
+            ImGui::Separator();
+            ImGui::TextDisabled("Fites i Esdeveniments Astronòmics");
+            for (const DataDestacadaPreset& p : kDatesAstronomiques) {
+                dibuixarItemData(p);
+            }
+
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Velocitats Ràpides")) {
@@ -924,7 +1032,7 @@ void InterficieUI::DibuixarBarraMenuSuperior(EstatSimulacio& estat, Escenari*& c
         }
 
         // 2) Control del temps, data i velocitat (disponible també en mode Didàctic)
-        DibuixarMenuTempsIData(estat, factorFontMenu);
+        DibuixarMenuTempsIData(estat, currentEscenari, factorFontMenu);
 
         // 3) Selecció de l'astre/objecte sobre el qual orbita la càmera (generat dinàmicament)
         if (ImGui::BeginMenu("Astres & Focus"))
@@ -1038,7 +1146,7 @@ void InterficieUI::DibuixarBarraMenuSuperior(EstatSimulacio& estat, Escenari*& c
         }
 
         // 2) Visibilitat del panell flotant de temps, pausa/direcció, dates i presets de velocitat
-        DibuixarMenuTempsIData(estat, factorFontMenu);
+        DibuixarMenuTempsIData(estat, currentEscenari, factorFontMenu);
 
         // 3) Seleccio d'origen/astre centrat i modalitat de camera (incloent Pilota coet)
 
