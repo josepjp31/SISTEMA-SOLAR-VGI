@@ -1,6 +1,10 @@
 #pragma once
 
 #include <unordered_map>
+// NASA CSPICE C API
+extern "C" {
+#include "cspice\SpiceUsr.h"
+}
 
 enum CelestialBodyId {
     CB_SOLAR_SYSTEM_BARYCENTER = 0,
