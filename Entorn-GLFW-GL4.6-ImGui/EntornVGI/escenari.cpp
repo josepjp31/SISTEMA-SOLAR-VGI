@@ -593,7 +593,7 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 	if (escalaReal){
 	// Voyager 1 i 2 (mateix model; posicio real amb SPICE, només en realista)
 	const glm::vec3 centreVoyager(0.0f, 3.48f, 4.25f);
-	const float escalaVoyager = 1e-4f;	// Ajustar a ull
+	const float escalaVoyager = 1e-6f;	// Ajustar a ull
 	m_objectList[CB_VOYAGER1] = new ModelReal("Voyager 1", CB_VOYAGER1, "textures/sondes/voyager/voyager.obj", centreVoyager, escalaVoyager);
 	m_objectList[CB_VOYAGER2] = new ModelReal("Voyager 2", CB_VOYAGER2, "textures/sondes/voyager/voyager.obj", centreVoyager, escalaVoyager);
 

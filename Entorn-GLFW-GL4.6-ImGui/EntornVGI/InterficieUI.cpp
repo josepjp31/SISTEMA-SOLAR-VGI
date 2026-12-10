@@ -874,7 +874,11 @@ static void DibuixarMenuTempsIData(EstatSimulacio& estat, const Escenari* escena
         { "Voyager 1 — Sobrevol de Júpiter (5 Mar 1979)",   { 1979,  3,  5, 12,  5, 0 }, CB_VOYAGER1 },
         { "Voyager 1 — Sobrevol de Saturn (12 Nov 1980)",   { 1980, 11, 12, 23, 46, 0 }, CB_VOYAGER1 },
         { "Voyager 2 — Sobrevol d'Urà (24 Gen 1986)",       { 1986,  1, 24, 18,  0, 0 }, CB_VOYAGER2 },
-        { "Voyager 2 — Sobrevol de Neptú (25 Ago 1989)",    { 1989,  8, 25,  4,  0, 0 }, CB_VOYAGER2 }
+        { "Voyager 2 — Sobrevol de Neptú (25 Ago 1989)",    { 1989,  8, 25,  4,  0, 0 }, CB_VOYAGER2 },
+        { "Voyager 1 — Entrada a l'espai interestel·lar (25 Ago 2012)", { 2012,  8, 25, 12,  0, 0 }, CB_VOYAGER1 },
+        { "Voyager 2 — Entrada a l'espai interestel·lar (5 Nov 2018)", { 2018, 11,  5, 12,  0, 0 }, CB_VOYAGER2 },
+        { "Voyager 1 — foto ""Pale Blue Dot"" (14 Feb 1990)", { 1990, 2, 14, 12, 0, 0 }, CB_VOYAGER1 },
+
     };
 
     static const DataDestacadaPreset kDatesAstronomiques[] = {
