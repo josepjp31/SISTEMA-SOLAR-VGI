@@ -450,16 +450,16 @@ void EsferaReal::update(double tempsJ2000, const glm::mat4& matriuPare)
 	if (props.m_orbitedObject != CB_NONE && props.m_period > 0.0 && m_nOrbitStates >= 2)
 	{
 		double dt = props.m_period / static_cast<double>(m_nOrbitStates);
+		double halfPeriod = props.m_period * 0.5;
 		double diff = tempsJ2000 - m_lastOrbit;
 		int steps = static_cast<int>(std::abs(diff) / dt);
 
-		// 1. Primera vez o salto grande (>= 25% de la órbita): regenerar completo
+		// 1. Primera vez o salto grande (>= 25% de la órbita): regenerar completo [t - T/2, t + T/2]
 		if (m_orbitVAO.vaoId == 0 || static_cast<int>(m_orbitStates.size()) != m_nOrbitStates || steps >= m_nOrbitStates / 4)
 		{
 			std::vector<CState3D> nuevosEstados = getOrbitStates(m_id, tempsJ2000, m_nOrbitStates);
 			if (static_cast<int>(nuevosEstados.size()) >= m_nOrbitStates)
 			{
-				// Asegurar exactamente N estados [0 .. N-1] y cerrar explícitamente contra el estado 0 actual
 				nuevosEstados.resize(m_nOrbitStates);
 				nuevosEstados.push_back(nuevosEstados[0]);
 
@@ -472,80 +472,68 @@ void EsferaReal::update(double tempsJ2000, const glm::mat4& matriuPare)
 				m_lastOrbit = tempsJ2000;
 			}
 		}
-		// 2. Avance incremental hacia el futuro
+		// 2. Avance hacia el futuro: reemplazar extremo pasado (t - T/2) por nuevo extremo futuro (t + T/2 - dt)
 		else if (diff >= dt)
 		{
 			for (int s = 0; s < steps; ++s)
 			{
-				double nextTime = m_lastOrbit + dt;
+				double nextCenter = m_lastOrbit + dt;
+				double newFutureTime = nextCenter + halfPeriod - dt;
 
-				// Estado en el instante ACTUAL (sin sumar props.m_period)
-				CState3D stActual = getCBstate(m_id, props.m_orbitedObject, nextTime);
-				if (stActual.x == 0.0 && stActual.y == 0.0 && stActual.z == 0.0 &&
-					stActual.vx == 0.0 && stActual.vy == 0.0 && stActual.vz == 0.0)
+				CState3D st = getCBstate(m_id, props.m_orbitedObject, newFutureTime);
+				if (st.x == 0.0 && st.y == 0.0 && st.z == 0.0 &&
+					st.vx == 0.0 && st.vy == 0.0 && st.vz == 0.0)
 					break;
 
-				mulState(stActual, KM_TO_AU);
-				stActual.vx *= dt; stActual.vy *= dt; stActual.vz *= dt;
+				mulState(st, KM_TO_AU);
+				st.vx *= dt; st.vy *= dt; st.vz *= dt;
 
-				m_lastOrbit = nextTime;
-
-				// Avanzamos la cabeza al estado actual y escribimos ahí el estado actual
-				int tailIdx = m_headIdx;
+				m_lastOrbit = nextCenter;
+				int idx = m_headIdx;
+				m_orbitStates[idx] = st;
 				m_headIdx = (m_headIdx + 1) % m_nOrbitStates;
-				int currIdx = m_headIdx;
 
-				m_orbitStates[currIdx] = stActual;
-				// El antiguo tailIdx toma también el estado actual para colapsar el punto del año siguiente
-				m_orbitStates[tailIdx] = stActual;
+				int prevIdx = (idx - 1 + m_nOrbitStates) % m_nOrbitStates;
+				int nextIdx = (idx + 1) % m_nOrbitStates;
 
-				int prevTail = (tailIdx - 1 + m_nOrbitStates) % m_nOrbitStates;
-				int nextCurr = (currIdx + 1) % m_nOrbitStates;
+				update_Hermitte_Patch_EBO(m_orbitVAO, prevIdx, m_orbitStates[prevIdx], m_orbitStates[idx], m_subSteps);
+				update_Hermitte_Patch_EBO(m_orbitVAO, idx, m_orbitStates[idx], m_orbitStates[nextIdx], m_subSteps);
 
-				// 1. El último tramo real de la órbita (prevTail) cierra directo al estado ACTUAL
-				update_Hermitte_Patch_EBO(m_orbitVAO, prevTail, m_orbitStates[prevTail], m_orbitStates[currIdx], m_subSteps);
-				// 2. El tramo colapsado (tailIdx -> currIdx) queda de longitud 0 sobre el estado actual
-				update_Hermitte_Patch_EBO(m_orbitVAO, tailIdx, m_orbitStates[currIdx], m_orbitStates[currIdx], m_subSteps);
-				// 3. El primer tramo hacia adelante (currIdx -> nextCurr) sale del estado actual
-				update_Hermitte_Patch_EBO(m_orbitVAO, currIdx, m_orbitStates[currIdx], m_orbitStates[nextCurr], m_subSteps);
-
-				if (currIdx == 0 || tailIdx == 0)
+				if (idx == 0)
 				{
 					int lastPatch = m_nOrbitStates - 1;
 					update_Hermitte_Patch_EBO(m_orbitVAO, lastPatch, m_orbitStates[lastPatch], m_orbitStates[0], m_subSteps);
 				}
 			}
 		}
-		// 3. Retroceso incremental hacia el pasado
+		// 3. Retroceso hacia el pasado: reemplazar extremo futuro por nuevo extremo pasado (t - T/2)
 		else if (diff <= -dt)
 		{
 			for (int s = 0; s < steps; ++s)
 			{
-				double prevTime = m_lastOrbit - dt;
+				double prevCenter = m_lastOrbit - dt;
+				double newPastTime = prevCenter - halfPeriod;
 
-				CState3D stActual = getCBstate(m_id, props.m_orbitedObject, prevTime);
-				if (stActual.x == 0.0 && stActual.y == 0.0 && stActual.z == 0.0 &&
-					stActual.vx == 0.0 && stActual.vy == 0.0 && stActual.vz == 0.0)
+				CState3D st = getCBstate(m_id, props.m_orbitedObject, newPastTime);
+				if (st.x == 0.0 && st.y == 0.0 && st.z == 0.0 &&
+					st.vx == 0.0 && st.vy == 0.0 && st.vz == 0.0)
 					break;
 
-				mulState(stActual, KM_TO_AU);
-				stActual.vx *= dt; stActual.vy *= dt; stActual.vz *= dt;
+				mulState(st, KM_TO_AU);
+				st.vx *= dt; st.vy *= dt; st.vz *= dt;
 
-				m_lastOrbit = prevTime;
+				m_lastOrbit = prevCenter;
+				m_headIdx = (m_headIdx - 1 + m_nOrbitStates) % m_nOrbitStates;
+				int idx = m_headIdx;
+				m_orbitStates[idx] = st;
 
-				int prevTail = (m_headIdx - 1 + m_nOrbitStates) % m_nOrbitStates;
-				m_headIdx = prevTail;
-				int currIdx = m_headIdx;
+				int prevIdx = (idx - 1 + m_nOrbitStates) % m_nOrbitStates;
+				int nextIdx = (idx + 1) % m_nOrbitStates;
 
-				m_orbitStates[currIdx] = stActual;
+				update_Hermitte_Patch_EBO(m_orbitVAO, prevIdx, m_orbitStates[prevIdx], m_orbitStates[idx], m_subSteps);
+				update_Hermitte_Patch_EBO(m_orbitVAO, idx, m_orbitStates[idx], m_orbitStates[nextIdx], m_subSteps);
 
-				int beforeCurr = (currIdx - 1 + m_nOrbitStates) % m_nOrbitStates;
-				int nextCurr = (currIdx + 1) % m_nOrbitStates;
-
-				update_Hermitte_Patch_EBO(m_orbitVAO, beforeCurr, m_orbitStates[beforeCurr], m_orbitStates[currIdx], m_subSteps);
-				update_Hermitte_Patch_EBO(m_orbitVAO, currIdx, m_orbitStates[currIdx], m_orbitStates[nextCurr], m_subSteps);
-
-				if (currIdx == 0)
+				if (idx == 0)
 				{
 					int lastPatch = m_nOrbitStates - 1;
 					update_Hermitte_Patch_EBO(m_orbitVAO, lastPatch, m_orbitStates[lastPatch], m_orbitStates[0], m_subSteps);

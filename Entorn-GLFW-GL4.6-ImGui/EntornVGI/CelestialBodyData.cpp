@@ -213,14 +213,16 @@ std::vector<CState3D> getOrbitStates(CelestialBodyId body, double et, int nState
     if (props.m_orbitedObject == CB_NONE || props.m_period <= 0.0 || nStates < 2)
         return states;
 
-    double dt = props.m_period / nStates;
-    double time = et;
+    double dt = props.m_period / static_cast<double>(nStates);
+    double halfPeriod = props.m_period * 0.5;
+    double time = et - halfPeriod; // Empieza medio período en el pasado
 
-    for (int i = 0; i < nStates; i++)
+    states.reserve(nStates + 1);
+    for (int i = 0; i < nStates; ++i)
     {
         CState3D state = getCBstate(body, props.m_orbitedObject, time);
-        if (state.x == 0 && state.y == 0 && state.z == 0 &&
-            state.vx == 0 && state.vy == 0 && state.vz == 0)
+        if (state.x == 0.0 && state.y == 0.0 && state.z == 0.0 &&
+            state.vx == 0.0 && state.vy == 0.0 && state.vz == 0.0)
             return states;
 
         mulState(state, KM_TO_AU);
@@ -231,8 +233,8 @@ std::vector<CState3D> getOrbitStates(CelestialBodyId body, double et, int nState
         time += dt;
     }
 
+    // Cerrar la curva contra el primer estado (t - T/2)
     states.push_back(states[0]);
-
     return states;
 }
 
