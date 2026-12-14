@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <vector>
+#include <algorithm>
 
 // Activa el shader objectiu nomes si es diferent del shader actual per evitar glUseProgram redundants
 static void activarShaderSiCal(ContextRenderEscenari& ctx, GLuint shaderObjectiu)
@@ -394,6 +395,48 @@ void EsferaReal::drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuP
 			o->drawObject(ctx, m_trMatrix);
 }
 
+void update_Hermitte_Patch_EBO(const CVAO& vao, int patchIdx, const CState3D& p0, const CState3D& p1, int subSteps)
+{
+	CPunt3D ctr[4] = {
+		{ p0.x, p0.y, p0.z },
+		{ p1.x, p1.y, p1.z },
+		{ p0.vx, p0.vy, p0.vz },
+		{ p1.vx, p1.vy, p1.vz }
+	};
+
+	std::vector<double> patchVertices;
+	patchVertices.reserve(subSteps * 3);
+
+	float pas = 1.0f / static_cast<float>(subSteps);
+	for (int s = 1; s <= subSteps; ++s)
+	{
+		float t = (s == subSteps) ? 1.0f : (s * pas);
+		CPunt3D v = Punt_Corba_Hermitte(t, ctr);
+		patchVertices.push_back(v.x);
+		patchVertices.push_back(v.y);
+		patchVertices.push_back(v.z);
+	}
+
+	int startVertex = 1 + patchIdx * subSteps;
+
+	glBindBuffer(GL_ARRAY_BUFFER, vao.vboId);
+	glBufferSubData(
+		GL_ARRAY_BUFFER,
+		static_cast<GLintptr>(startVertex * 3) * sizeof(double),
+		static_cast<GLsizeiptr>(patchVertices.size()) * sizeof(double),
+		patchVertices.data()
+	);
+
+	// Actualizar también el vértice 0 cuando se modifica el inicio del patch 0
+	if (patchIdx == 0)
+	{
+		double v0[3] = { p0.x, p0.y, p0.z };
+		glBufferSubData(GL_ARRAY_BUFFER, 0, 3 * sizeof(double), v0);
+	}
+
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+
 void EsferaReal::update(double tempsJ2000, const glm::mat4& matriuPare)
 {
 	CState3D state = getCBstate(m_id, globalSystemOrigin, tempsJ2000);
@@ -404,17 +447,109 @@ void EsferaReal::update(double tempsJ2000, const glm::mat4& matriuPare)
 	m_trMatrix = m_trMatrix * getCBrotMat(m_id, tempsJ2000);
 
 	const CB& props = cbList[m_id];
-	if (props.m_orbitedObject != CB_NONE && props.m_period > 0.0)
+	if (props.m_orbitedObject != CB_NONE && props.m_period > 0.0 && m_nOrbitStates >= 2)
 	{
-		double umbralTiempo = props.m_period / 32;
-		if (m_orbitVAO.vaoId == 0 || std::abs(tempsJ2000 - m_lastOrbitEt) > umbralTiempo)
+		double dt = props.m_period / static_cast<double>(m_nOrbitStates);
+		double diff = tempsJ2000 - m_lastOrbit;
+		int steps = static_cast<int>(std::abs(diff) / dt);
+
+		// 1. Primera vez o salto grande (>= 25% de la órbita): regenerar completo
+		if (m_orbitVAO.vaoId == 0 || static_cast<int>(m_orbitStates.size()) != m_nOrbitStates || steps >= m_nOrbitStates / 4)
 		{
-			std::vector<CState3D> ps = getOrbitStates(m_id, tempsJ2000, 32);
-			if (!ps.empty())
+			std::vector<CState3D> nuevosEstados = getOrbitStates(m_id, tempsJ2000, m_nOrbitStates);
+			if (static_cast<int>(nuevosEstados.size()) >= m_nOrbitStates)
 			{
+				// Asegurar exactamente N estados [0 .. N-1] y cerrar explícitamente contra el estado 0 actual
+				nuevosEstados.resize(m_nOrbitStates);
+				nuevosEstados.push_back(nuevosEstados[0]);
+
 				freeOrbitVAO();
-				m_orbitVAO = load_Hermitte_Curve_EBO(ps.size(), ps, 0.2f);
-				m_lastOrbitEt = tempsJ2000;
+				m_orbitVAO = load_Hermitte_Curve_EBO(static_cast<int>(nuevosEstados.size()), nuevosEstados, m_subSteps);
+
+				nuevosEstados.pop_back();
+				m_orbitStates = std::move(nuevosEstados);
+				m_headIdx = 0;
+				m_lastOrbit = tempsJ2000;
+			}
+		}
+		// 2. Avance incremental hacia el futuro
+		else if (diff >= dt)
+		{
+			for (int s = 0; s < steps; ++s)
+			{
+				double nextTime = m_lastOrbit + dt;
+
+				// Estado en el instante ACTUAL (sin sumar props.m_period)
+				CState3D stActual = getCBstate(m_id, props.m_orbitedObject, nextTime);
+				if (stActual.x == 0.0 && stActual.y == 0.0 && stActual.z == 0.0 &&
+					stActual.vx == 0.0 && stActual.vy == 0.0 && stActual.vz == 0.0)
+					break;
+
+				mulState(stActual, KM_TO_AU);
+				stActual.vx *= dt; stActual.vy *= dt; stActual.vz *= dt;
+
+				m_lastOrbit = nextTime;
+
+				// Avanzamos la cabeza al estado actual y escribimos ahí el estado actual
+				int tailIdx = m_headIdx;
+				m_headIdx = (m_headIdx + 1) % m_nOrbitStates;
+				int currIdx = m_headIdx;
+
+				m_orbitStates[currIdx] = stActual;
+				// El antiguo tailIdx toma también el estado actual para colapsar el punto del año siguiente
+				m_orbitStates[tailIdx] = stActual;
+
+				int prevTail = (tailIdx - 1 + m_nOrbitStates) % m_nOrbitStates;
+				int nextCurr = (currIdx + 1) % m_nOrbitStates;
+
+				// 1. El último tramo real de la órbita (prevTail) cierra directo al estado ACTUAL
+				update_Hermitte_Patch_EBO(m_orbitVAO, prevTail, m_orbitStates[prevTail], m_orbitStates[currIdx], m_subSteps);
+				// 2. El tramo colapsado (tailIdx -> currIdx) queda de longitud 0 sobre el estado actual
+				update_Hermitte_Patch_EBO(m_orbitVAO, tailIdx, m_orbitStates[currIdx], m_orbitStates[currIdx], m_subSteps);
+				// 3. El primer tramo hacia adelante (currIdx -> nextCurr) sale del estado actual
+				update_Hermitte_Patch_EBO(m_orbitVAO, currIdx, m_orbitStates[currIdx], m_orbitStates[nextCurr], m_subSteps);
+
+				if (currIdx == 0 || tailIdx == 0)
+				{
+					int lastPatch = m_nOrbitStates - 1;
+					update_Hermitte_Patch_EBO(m_orbitVAO, lastPatch, m_orbitStates[lastPatch], m_orbitStates[0], m_subSteps);
+				}
+			}
+		}
+		// 3. Retroceso incremental hacia el pasado
+		else if (diff <= -dt)
+		{
+			for (int s = 0; s < steps; ++s)
+			{
+				double prevTime = m_lastOrbit - dt;
+
+				CState3D stActual = getCBstate(m_id, props.m_orbitedObject, prevTime);
+				if (stActual.x == 0.0 && stActual.y == 0.0 && stActual.z == 0.0 &&
+					stActual.vx == 0.0 && stActual.vy == 0.0 && stActual.vz == 0.0)
+					break;
+
+				mulState(stActual, KM_TO_AU);
+				stActual.vx *= dt; stActual.vy *= dt; stActual.vz *= dt;
+
+				m_lastOrbit = prevTime;
+
+				int prevTail = (m_headIdx - 1 + m_nOrbitStates) % m_nOrbitStates;
+				m_headIdx = prevTail;
+				int currIdx = m_headIdx;
+
+				m_orbitStates[currIdx] = stActual;
+
+				int beforeCurr = (currIdx - 1 + m_nOrbitStates) % m_nOrbitStates;
+				int nextCurr = (currIdx + 1) % m_nOrbitStates;
+
+				update_Hermitte_Patch_EBO(m_orbitVAO, beforeCurr, m_orbitStates[beforeCurr], m_orbitStates[currIdx], m_subSteps);
+				update_Hermitte_Patch_EBO(m_orbitVAO, currIdx, m_orbitStates[currIdx], m_orbitStates[nextCurr], m_subSteps);
+
+				if (currIdx == 0)
+				{
+					int lastPatch = m_nOrbitStates - 1;
+					update_Hermitte_Patch_EBO(m_orbitVAO, lastPatch, m_orbitStates[lastPatch], m_orbitStates[0], m_subSteps);
+				}
 			}
 		}
 	}
@@ -822,5 +957,3 @@ std::vector<const Object*> Escenari::obtenirObjectesEnfocables() const
 	});
 	return resultat;
 }
-
-

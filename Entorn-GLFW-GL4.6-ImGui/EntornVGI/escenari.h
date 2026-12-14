@@ -224,10 +224,39 @@ public:
 	double& m_radiCos = m_scale;
 	std::vector<CState3D> m_orbitStates;
 	CVAO m_orbitVAO;
-	double m_lastOrbitEt = -1e30;
+
+	int m_nOrbitStates = 0;
+	int m_subSteps = 4;
+
+	int m_headIdx = 0;
+	double m_lastOrbit = 0.0;
+
+	static int calcularNumEstadosOrbita(double periodSeconds)
+	{
+		if (periodSeconds <= 0.0)
+			return 0;
+
+		double periodDays = periodSeconds / 86400.0;
+
+		double n = 16.0 * std::pow(periodDays, 2.0 / 3.0);
+
+		if (n < 64)
+			n = 64;
+		else if (n > 4096)
+			n = 4096;
+		return n;
+	}
+
+	static int calcularSubStepsHermite(int nStates)
+	{
+		if (nStates <= 128)  return 8;
+		return 4;
+	}
 
 	EsferaReal(const std::string& nom, CelestialBodyId id, double radii = 0.0) :
-		Object(nom, radii)
+		Object(nom, radii), 
+		m_nOrbitStates(calcularNumEstadosOrbita(cbList[id].m_period)),
+		m_subSteps(calcularSubStepsHermite(m_nOrbitStates))
 	{
 		m_id = id;
 	}
