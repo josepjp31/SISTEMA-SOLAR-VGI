@@ -479,10 +479,11 @@ void InterficieUI::DibuixarSelectorInicialModes(EstatSimulacio& estat, Escenari*
         alcadaModal = (viewH * 0.74f < 720.0f) ? 720.0f : (viewH * 0.74f);
         if (alcadaModal > 820.0f) alcadaModal = 820.0f;
     } else if (viewW >= 1100.0f) {
-        ampleModal = (viewW * 0.75f < 950.0f) ? 950.0f : (viewW * 0.75f);
-        if (ampleModal > 1050.0f) ampleModal = 1050.0f;
-        alcadaModal = (viewH * 0.75f < 560.0f) ? 560.0f : (viewH * 0.75f);
-        if (alcadaModal > 660.0f) alcadaModal = 660.0f;
+        ampleModal = (viewW * 0.78f < 1000.0f) ? 1000.0f : (viewW * 0.78f);
+        if (ampleModal > 1080.0f) ampleModal = 1080.0f;
+        float minAlcada = (viewH * 0.88f < 595.0f) ? (viewH * 0.88f) : 595.0f;
+        alcadaModal = (viewH * 0.78f < minAlcada) ? minAlcada : (viewH * 0.78f);
+        if (alcadaModal > 680.0f) alcadaModal = 680.0f;
     } else {
         ampleModal = viewW * 0.95f;
         alcadaModal = viewH * 0.92f;
@@ -589,12 +590,11 @@ void InterficieUI::DibuixarSelectorInicialModes(EstatSimulacio& estat, Escenari*
             ImGui::Spacing();
 
             ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(235, 245, 255, 255));
-            DibuixarPuntLlista("Òrbites circulars amb inclinació real.");
+            DibuixarPuntLlista("Sol, 8 planetes, Lluna i anells de Saturn alhora.");
             DibuixarPuntLlista("Distàncies i radis ajustats visualment.");
-            DibuixarPuntLlista("Tots els planetes i la Lluna visibles simultàniament.");
-            DibuixarPuntLlista("Control de data, hora i velocitat (1 h/s a 50 dies/s).");
-            DibuixarPuntLlista("Càmera orbital, vista a 25° i pilota coet.");
-            DibuixarPuntLlista("Focus directe a qualsevol astre i canvi en directe.");
+            DibuixarPuntLlista("Òrbites circulars amb inclinació i rotació reals.");
+            DibuixarPuntLlista("Control de temps (1 h/s–50 dies/s), pausa, enrere i fites.");
+            DibuixarPuntLlista("Vista a 25°, orbital, global i nau Milano (coet).");
             ImGui::PopStyleColor();
 
             // Posicionament resilient: fixa el boto a la base si hi ha espai, o just sota la llista
@@ -661,17 +661,16 @@ void InterficieUI::DibuixarSelectorInicialModes(EstatSimulacio& estat, Escenari*
             ImGui::Spacing();
 
             ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 230, 205, 255));
-            ImGui::TextWrapped("Simulació astronòmica fidel a la realitat:");
+            ImGui::TextWrapped("Simulació astronòmica amb efemèrides NASA CSPICE:");
             ImGui::PopStyleColor();
             ImGui::Spacing();
 
             ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 245, 230, 255));
-            DibuixarPuntLlista("Distàncies i mides reals dels planetes.");
-            DibuixarPuntLlista("Òrbites reals amb inclinació natural.");
-            DibuixarPuntLlista("Control complet de data, hora i velocitat.");
-            DibuixarPuntLlista("Velocitat regulable: 1 h/s a 50 dies/s (defecte 1 dia/s).");
-            DibuixarPuntLlista("Possibilitat d'avançar, pausar o rebobinar.");
-            DibuixarPuntLlista("Focus directe a cada astre i canvi en directe.");
+            DibuixarPuntLlista("Distàncies i radis reals (UA): Sol, planetes, Lluna i anells.");
+            DibuixarPuntLlista("Òrbites el·líptiques i rotacions reals (1800–2200).");
+            DibuixarPuntLlista("Sondes Voyager 1 i 2 en 3D (1977–2100) i fites reals.");
+            DibuixarPuntLlista("Control de temps (1 h/s–50 dies/s), data, pausa i enrere.");
+            DibuixarPuntLlista("Càmera orbital, vista a 25°, global i nau Milano.");
             ImGui::PopStyleColor();
 
             float padY = 16.0f * factorEscala;
