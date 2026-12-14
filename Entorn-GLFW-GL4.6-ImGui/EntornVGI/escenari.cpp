@@ -746,6 +746,7 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 
 		m_objectList[CB_PLUTO_BARYCENTER]->addSon(m_objectList[CB_PLUTO]);
 		m_objectList[CB_PLUTO_BARYCENTER]->addSon(m_objectList[CB_CHARON]);
+
 	}
 	else
 	{
@@ -807,6 +808,45 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 	configurarMetadades(CB_NEPTUNE, CategoriaObjecte::PLANETA,          80);
 	configurarMetadades(CB_VOYAGER1, CategoriaObjecte::ASTRE_ARTIFICIAL, 100);
 	configurarMetadades(CB_VOYAGER2, CategoriaObjecte::ASTRE_ARTIFICIAL, 101);
+	if (escalaReal)
+	{
+		// Plutó (90)
+		configurarMetadades(CB_PLUTO_BARYCENTER, CategoriaObjecte::PLANETA, 90);
+		configurarMetadades(CB_PLUTO, CategoriaObjecte::PLANETA, 91);
+
+		// Mart (40)
+		configurarMetadades(CB_PHOBOS, CategoriaObjecte::SATELLIT_NATURAL, 41);
+		configurarMetadades(CB_DEIMOS, CategoriaObjecte::SATELLIT_NATURAL, 42);
+
+		// Júpiter (50)
+		configurarMetadades(CB_IO, CategoriaObjecte::SATELLIT_NATURAL, 51);
+		configurarMetadades(CB_EUROPA, CategoriaObjecte::SATELLIT_NATURAL, 52);
+		configurarMetadades(CB_GANYMEDE, CategoriaObjecte::SATELLIT_NATURAL, 53);
+		configurarMetadades(CB_CALLISTO, CategoriaObjecte::SATELLIT_NATURAL, 54);
+
+		// Saturn (60)
+		configurarMetadades(CB_MIMAS, CategoriaObjecte::SATELLIT_NATURAL, 61);
+		configurarMetadades(CB_ENCELADUS, CategoriaObjecte::SATELLIT_NATURAL, 62);
+		configurarMetadades(CB_TETHYS, CategoriaObjecte::SATELLIT_NATURAL, 63);
+		configurarMetadades(CB_DIONE, CategoriaObjecte::SATELLIT_NATURAL, 64);
+		configurarMetadades(CB_RHEA, CategoriaObjecte::SATELLIT_NATURAL, 65);
+		configurarMetadades(CB_TITAN, CategoriaObjecte::SATELLIT_NATURAL, 66);
+		configurarMetadades(CB_HYPERION, CategoriaObjecte::SATELLIT_NATURAL, 67);
+		configurarMetadades(CB_IAPETUS, CategoriaObjecte::SATELLIT_NATURAL, 68);
+
+		// Urà (70)
+		configurarMetadades(CB_MIRANDA, CategoriaObjecte::SATELLIT_NATURAL, 71);
+		configurarMetadades(CB_ARIEL, CategoriaObjecte::SATELLIT_NATURAL, 72);
+		configurarMetadades(CB_UMBRIEL, CategoriaObjecte::SATELLIT_NATURAL, 73);
+		configurarMetadades(CB_TITANIA, CategoriaObjecte::SATELLIT_NATURAL, 74);
+		configurarMetadades(CB_OBERON, CategoriaObjecte::SATELLIT_NATURAL, 75);
+
+		// Neptú (80)
+		configurarMetadades(CB_TRITON, CategoriaObjecte::SATELLIT_NATURAL, 81);
+
+		// Plutó (90)
+		configurarMetadades(CB_CHARON, CategoriaObjecte::SATELLIT_NATURAL, 92);
+	}
 
 	// Càrrega de textures difuses compartides via GestorRecursos (zero duplicacio en VRAM entre escenaris)
 	m_objectList[CB_SUN]->m_textureID     = GestorRecursos::ObtenirTextura2D("textures/sun/2k_sun.jpg");
