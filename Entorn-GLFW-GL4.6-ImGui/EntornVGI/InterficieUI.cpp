@@ -670,7 +670,7 @@ void InterficieUI::DibuixarSelectorInicialModes(EstatSimulacio& estat, Escenari*
             DibuixarPuntLlista("Òrbites el·líptiques i rotacions reals (1800–2200).");
             DibuixarPuntLlista("Sondes Voyager 1 i 2 en 3D (1977–2100) i fites reals.");
             DibuixarPuntLlista("Control de temps (1 h/s–50 dies/s), data, pausa i enrere.");
-            DibuixarPuntLlista("Càmera orbital, vista a 25°, global i nau Milano.");
+            DibuixarPuntLlista("Càmera orbital, vista a 25° i global");
             ImGui::PopStyleColor();
 
             float padY = 16.0f * factorEscala;
@@ -1170,10 +1170,10 @@ void InterficieUI::DibuixarBarraMenuSuperior(EstatSimulacio& estat, Escenari*& c
                 estat.cameraConfig.angleInclinacio = 25.0f;
                 estat.canviCameraPendent = true;
             }
-            if (ImGui::MenuItem("Pilota coet", nullptr, estat.cameraConfig.mode == ModeCamera::COET_PRIMERA_PERSONA)) {
-                estat.cameraConfig.mode = ModeCamera::COET_PRIMERA_PERSONA;
-                estat.canviCameraPendent = true;
-            }
+                /*if (ImGui::MenuItem("Pilota coet", nullptr, estat.cameraConfig.mode == ModeCamera::COET_PRIMERA_PERSONA)) {
+                    estat.cameraConfig.mode = ModeCamera::COET_PRIMERA_PERSONA;
+                    estat.canviCameraPendent = true;
+                }*/
             if (ImGui::MenuItem("Vista Global del Sistema", nullptr, estat.cameraConfig.mode == ModeCamera::GLOBAL_SISTEMA)) {
                 estat.cosEnfocatId = CB_SUN;
                 estat.origenReferenciaSol = true;
