@@ -7780,10 +7780,6 @@ CVAO load_Hermitte_Curve_EBO(int nptsCorba, std::vector<CState3D> ctr_points, fl
 	return HermitVAO;
 }
 
-
-
-
-
 // draw_TFHermitte_Curve: Visualització del Triedre de Frenet de la corba de Hermitte donada per nptsCorba 
 //							punts de control definits en ctr_points i vectors tangents vec_tangent, 
 //             amb increment pas.

@@ -210,12 +210,11 @@ std::vector<CState3D> getOrbitStates(CelestialBodyId body, double et, int nState
     CB& props = cbList[body];
     std::vector<CState3D> states;
 
-    if (props.m_orbitedObject == CB_NONE || nStates < 2)
+    if (props.m_orbitedObject == CB_NONE || props.m_period <= 0.0 || nStates < 2)
         return states;
 
     double dt = props.m_period / nStates;
     double time = et;
-    CState3D parentOriginAtEt = getCBstate(props.m_orbitedObject, globalSystemOrigin, et);
 
     for (int i = 0; i < nStates; i++)
     {
@@ -224,9 +223,6 @@ std::vector<CState3D> getOrbitStates(CelestialBodyId body, double et, int nState
             state.vx == 0 && state.vy == 0 && state.vz == 0)
             return states;
 
-        state.x += parentOriginAtEt.x;
-        state.y += parentOriginAtEt.y;
-        state.z += parentOriginAtEt.z;
         mulState(state, KM_TO_AU);
         state.vx *= dt;
         state.vy *= dt;

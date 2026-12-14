@@ -222,16 +222,18 @@ class EsferaReal : public Object
 {
 public:
 	double& m_radiCos = m_scale;
+	std::vector<CState3D> m_orbitStates;
 	CVAO m_orbitVAO;
+	double m_lastOrbitEt = -1e30;
 
-	//EsferaInt() {}
 	EsferaReal(const std::string& nom, CelestialBodyId id, double radii = 0.0) :
 		Object(nom, radii)
 	{
 		m_id = id;
 	}
 
-	~EsferaReal() {
+	void freeOrbitVAO()
+	{
 		if (m_orbitVAO.vaoId != 0)
 		{
 			glBindVertexArray(m_orbitVAO.vaoId);
@@ -247,17 +249,16 @@ public:
 			glBindVertexArray(0);
 			glDeleteVertexArrays(1, &m_orbitVAO.vaoId);
 
-			m_orbitVAO.vaoId = 0;
-			m_orbitVAO.vboId = 0;
-			m_orbitVAO.eboId = 0;
-			m_orbitVAO.nVertexs = 0;
-			m_orbitVAO.nIndices = 0;
+			m_orbitVAO = {};
 		}
+	}
+
+	~EsferaReal() {
+		freeOrbitVAO();
 	}
 
 	void drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare) override;
 	void update(double tempsJ2000, const glm::mat4& matriuPare) override;
-
 };
 // Objecte real carregat des d'un .obj (Voyager, sondes...). Posicio real amb SPICE.
 class ModelReal : public Object

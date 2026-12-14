@@ -292,14 +292,14 @@ void EsferaReal::drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuP
 {
 
 	// 1. DIBUIXAR L'ÒRBITA (nomes si mostrarOrbites esta actiu a la UI i el cos te orbita)
-	if (ctx.mostrarOrbites)
+	if (ctx.mostrarOrbites && m_orbitVAO.vaoId != 0)
 	{
 		activarShaderSiCal(ctx, ctx.shaderPhongID);
 		const CacheUniformsShader* cacheOrb = ctx.cacheActual();
 
-		// Pla orbital inclinat respecte al sistema de referencia del pare
-		// !!!!!!!! HAURIA DE SER MatriuTG crec. cada objecte de spice es dibuixa independent
-		glm::mat4 matriuOrb = glm::mat4(1.0);
+		// Extraer solo la traslación de matriuPare (sin heredar la rotación axial del padre)
+		glm::mat4 matriuOrb = glm::mat4(1.0f);
+		matriuOrb[3] = matriuPare[3];
 
 		if (cacheOrb) {
 			if (cacheOrb->locTextur != -1)            glUniform1i(cacheOrb->locTextur, GL_FALSE);
@@ -399,34 +399,24 @@ void EsferaReal::update(double tempsJ2000, const glm::mat4& matriuPare)
 	CState3D state = getCBstate(m_id, globalSystemOrigin, tempsJ2000);
 	mulState(state, KM_TO_AU);
 	glm::vec3 pos(state.x, state.y, state.z);
-	m_trMatrix = glm::mat4(matriuPare); // !!!! 1.0 Deberia ser la matriuTG GLOBAL, no la del padre, ya que spice ya calcula la dirección i rotación general.
-	m_trMatrix = glm::translate(m_trMatrix, pos);
+
+	m_trMatrix = glm::translate(glm::mat4(1.0f), pos);
 	m_trMatrix = m_trMatrix * getCBrotMat(m_id, tempsJ2000);
 
-	std::vector<CState3D> ps;
-	ps = getOrbitStates(m_id, tempsJ2000, 20);
-	if (!ps.empty())
+	const CB& props = cbList[m_id];
+	if (props.m_orbitedObject != CB_NONE && props.m_period > 0.0)
 	{
-		if (m_orbitVAO.vaoId != 0)
+		double umbralTiempo = props.m_period / 32;
+		if (m_orbitVAO.vaoId == 0 || std::abs(tempsJ2000 - m_lastOrbitEt) > umbralTiempo)
 		{
-			glBindVertexArray(m_orbitVAO.vaoId);
-			glDisableVertexAttribArray(0);
-			glDisableVertexAttribArray(1);
-			glDisableVertexAttribArray(2);
-			glDisableVertexAttribArray(3);
-			glBindBuffer(GL_ARRAY_BUFFER, 0);
-			glDeleteBuffers(1, &m_orbitVAO.vboId);
-			glDeleteBuffers(1, &m_orbitVAO.eboId);
-			glBindVertexArray(0);
-			glDeleteVertexArrays(1, &m_orbitVAO.vaoId);
-			m_orbitVAO.vaoId = 0;
-			m_orbitVAO.vboId = 0;
-			m_orbitVAO.eboId = 0;
-			m_orbitVAO.nVertexs = 0;
-			m_orbitVAO.nIndices = 0;
+			std::vector<CState3D> ps = getOrbitStates(m_id, tempsJ2000, 32);
+			if (!ps.empty())
+			{
+				freeOrbitVAO();
+				m_orbitVAO = load_Hermitte_Curve_EBO(ps.size(), ps, 0.2f);
+				m_lastOrbitEt = tempsJ2000;
+			}
 		}
-
-		m_orbitVAO = load_Hermitte_Curve_EBO(ps.size(), ps, 0.2f);
 	}
 
 	for (Object* son : m_sons)
@@ -591,6 +581,48 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 		m_objectList[CB_TRITON] = new EsferaReal("Tritó", CB_TRITON, getCB_radii(CB_TRITON) > 0.0 ? getCB_radii(CB_TRITON) : 1.0);
 		// Plutó
 		m_objectList[CB_CHARON] = new EsferaReal("Caront", CB_CHARON, getCB_radii(CB_CHARON) > 0.0 ? getCB_radii(CB_CHARON) : 1.0);
+
+		// Jerarquia
+		m_objectList[CB_SUN]->addSon(m_objectList[CB_MERCURY]);
+		m_objectList[CB_SUN]->addSon(m_objectList[CB_VENUS]);
+		m_objectList[CB_SUN]->addSon(m_objectList[CB_EARTH]);
+		m_objectList[CB_SUN]->addSon(m_objectList[CB_MARS]);
+		m_objectList[CB_SUN]->addSon(m_objectList[CB_JUPITER]);
+		m_objectList[CB_SUN]->addSon(m_objectList[CB_SATURN]);
+		m_objectList[CB_SUN]->addSon(m_objectList[CB_URANUS]);
+		m_objectList[CB_SUN]->addSon(m_objectList[CB_NEPTUNE]);
+		m_objectList[CB_SUN]->addSon(m_objectList[CB_PLUTO_BARYCENTER]);
+
+		m_objectList[CB_EARTH]->addSon(m_objectList[CB_MOON]);
+
+		m_objectList[CB_MARS]->addSon(m_objectList[CB_PHOBOS]);
+		m_objectList[CB_MARS]->addSon(m_objectList[CB_DEIMOS]);
+
+		m_objectList[CB_JUPITER]->addSon(m_objectList[CB_IO]);
+		m_objectList[CB_JUPITER]->addSon(m_objectList[CB_EUROPA]);
+		m_objectList[CB_JUPITER]->addSon(m_objectList[CB_GANYMEDE]);
+		m_objectList[CB_JUPITER]->addSon(m_objectList[CB_CALLISTO]);
+
+		m_objectList[CB_SATURN]->addSon(anellSat);
+		m_objectList[CB_SATURN]->addSon(m_objectList[CB_MIMAS]);
+		m_objectList[CB_SATURN]->addSon(m_objectList[CB_ENCELADUS]);
+		m_objectList[CB_SATURN]->addSon(m_objectList[CB_TETHYS]);
+		m_objectList[CB_SATURN]->addSon(m_objectList[CB_DIONE]);
+		m_objectList[CB_SATURN]->addSon(m_objectList[CB_RHEA]);
+		m_objectList[CB_SATURN]->addSon(m_objectList[CB_TITAN]);
+		m_objectList[CB_SATURN]->addSon(m_objectList[CB_HYPERION]);
+		m_objectList[CB_SATURN]->addSon(m_objectList[CB_IAPETUS]);
+
+		m_objectList[CB_URANUS]->addSon(m_objectList[CB_ARIEL]);
+		m_objectList[CB_URANUS]->addSon(m_objectList[CB_UMBRIEL]);
+		m_objectList[CB_URANUS]->addSon(m_objectList[CB_TITANIA]);
+		m_objectList[CB_URANUS]->addSon(m_objectList[CB_OBERON]);
+		m_objectList[CB_URANUS]->addSon(m_objectList[CB_MIRANDA]);
+
+		m_objectList[CB_NEPTUNE]->addSon(m_objectList[CB_TRITON]);
+
+		m_objectList[CB_PLUTO_BARYCENTER]->addSon(m_objectList[CB_PLUTO]);
+		m_objectList[CB_PLUTO_BARYCENTER]->addSon(m_objectList[CB_CHARON]);
 	}
 	else
 	{
@@ -618,9 +650,8 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 		m_objectList[CB_SUN]->addSon(m_objectList[CB_NEPTUNE]);
 
 		m_objectList[CB_EARTH]->addSon(m_objectList[CB_MOON]);
+		m_objectList[CB_SATURN]->addSon(anellSat);
 	}
-
-	m_objectList[CB_SATURN]->addSon(anellSat);
 
 	if (escalaReal){
 	// Voyager 1 i 2 (mateix model; posicio real amb SPICE, només en realista)
