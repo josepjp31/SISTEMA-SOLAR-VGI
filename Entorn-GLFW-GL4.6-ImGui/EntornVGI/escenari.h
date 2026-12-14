@@ -300,6 +300,16 @@ public:
 	CelestialBodyId m_objectiuAntena = CB_EARTH;	// Cos cap on apunta l'antena (la Voyager real apunta a la Terra)
 	glm::vec3 m_dirAntena = glm::vec3(0.0f, 0.0f, 1.0f);	// Direccio (unitaria) de la nau cap a l'objectiu, calculada a update()
 
+	static constexpr double TRAJ_SPAN_SEC = 2.0 * 365.25 * 86400.0; // 2 años
+	static constexpr double TRAJ_DT_SEC = 3600.0;                 // 1 hora (1800.0 para 30 min)
+	static constexpr int    N_TRAJ_STATES = static_cast<int>(TRAJ_SPAN_SEC / TRAJ_DT_SEC) + 1; // 17533 puntos
+	static constexpr int    TRAJ_SUBSTEPS = 2;
+
+	CVAO m_orbitVAO = {};
+	std::vector<CState3D> m_trajStates;
+	int m_headIdx = 0;
+	double m_lastOrbit = 0.0;
+
 	ModelReal(const std::string& nom, CelestialBodyId id, const char* fitxerOBJ, glm::vec3 centre, float escala)
 		: Object(nom, escala), m_centreModel(centre), m_escalaModel(escala)
 	{
@@ -312,7 +322,22 @@ public:
 			delete m_model; m_model = nullptr;
 		}
 	}
-	~ModelReal() { delete m_model; }
+
+	~ModelReal()
+	{
+		freeOrbitVAO();
+		delete m_model;
+	}
+
+	void freeOrbitVAO()
+	{
+		if (m_orbitVAO.vaoId != 0) {
+			glDeleteVertexArrays(1, &m_orbitVAO.vaoId);
+			glDeleteBuffers(1, &m_orbitVAO.vboId);
+			glDeleteBuffers(1, &m_orbitVAO.eboId);
+			m_orbitVAO = {};
+		}
+	}
 
 	void drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare) override;
 	void update(double tempsJ2000, const glm::mat4& matriuPare) override;

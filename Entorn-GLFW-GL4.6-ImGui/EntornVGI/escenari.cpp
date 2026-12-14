@@ -549,17 +549,116 @@ void EsferaReal::update(double tempsJ2000, const glm::mat4& matriuPare)
 void ModelReal::update(double tempsJ2000, const glm::mat4& matriuPare)
 {
 	CState3D s = getCBstate(m_id, globalSystemOrigin, tempsJ2000);
-	m_teDades = (s.x != 0.0 || s.y != 0.0 || s.z != 0.0);	// SPICE torna 0 si no hi ha dades
+	m_teDades = (s.x != 0.0 || s.y != 0.0 || s.z != 0.0);
 	mulState(s, KM_TO_AU);
 	m_trMatrix = glm::translate(glm::mat4(1.0f), glm::vec3(s.x, s.y, s.z));
-	m_mostrarEtiqueta = m_teDades;	// Sense dades (abans del llancament) no es mostra l'etiqueta al centre del Sol
+	m_mostrarEtiqueta = m_teDades;
 
-	// Direccio cap a l'objectiu de l'antena (Terra). Es calcula en double: a 160 UA el float perd precisio
-	if (m_teDades) {
+	if (m_teDades)
+	{
+		// Direccio cap a l'objectiu de l'antena (Terra). Es calcula en double: a 160 UA el float perd precisio
 		CState3D obj = getCBstate(m_objectiuAntena, globalSystemOrigin, tempsJ2000);
 		mulState(obj, KM_TO_AU);
 		glm::dvec3 d(obj.x - s.x, obj.y - s.y, obj.z - s.z);
 		if (glm::length(d) > 1e-12) m_dirAntena = glm::vec3(glm::normalize(d));
+
+		double diff = tempsJ2000 - m_lastOrbit;
+		int steps = static_cast<int>(std::abs(diff) / TRAJ_DT_SEC);
+		int N = N_TRAJ_STATES;
+
+		auto esEstadoValido = [](const CState3D& st) -> bool {
+			return !(st.x == 0.0 && st.y == 0.0 && st.z == 0.0 &&
+				st.vx == 0.0 && st.vy == 0.0 && st.vz == 0.0);
+			};
+
+		// 1. Primera vegada o salt gran (>= 25% de la finestra): regenerar complet
+		if (m_orbitVAO.vaoId == 0 || static_cast<int>(m_trajStates.size()) != N || steps >= N / 4)
+		{
+			std::vector<CState3D> traj = getOrbitStates(m_id, tempsJ2000, N);
+			int count = static_cast<int>(traj.size());
+			if (count >= 2)
+			{
+				if (count < N)
+				{
+					CState3D oldest = traj.front();
+					oldest.vx = oldest.vy = oldest.vz = 0.0;
+					traj.insert(traj.begin(), N - count, oldest);
+				}
+
+				// Afegim 1 punt extra nomes perque el VBO/EBO tingui capacitat per a N patches circulars
+				traj.push_back(traj.front());
+
+				freeOrbitVAO();
+				m_orbitVAO = load_Hermitte_Curve_EBO(static_cast<int>(traj.size()), traj, TRAJ_SUBSTEPS);
+
+				traj.pop_back();
+				m_trajStates = std::move(traj);
+				m_headIdx = 0;
+				m_lastOrbit = tempsJ2000;
+			}
+		}
+		// 2. Avanc cap al futur en finestra lliscant: actualitzar nomes el nou tram final
+		else if (diff >= TRAJ_DT_SEC)
+		{
+			for (int step = 0; step < steps; ++step)
+			{
+				double nextTime = m_lastOrbit + TRAJ_DT_SEC;
+				CState3D stNuevo = getCBstate(m_id, globalSystemOrigin, nextTime);
+				if (!esEstadoValido(stNuevo))
+					break;
+
+				mulState(stNuevo, KM_TO_AU);
+				stNuevo.vx *= TRAJ_DT_SEC;
+				stNuevo.vy *= TRAJ_DT_SEC;
+				stNuevo.vz *= TRAJ_DT_SEC;
+
+				m_lastOrbit = nextTime;
+
+				int oldTailIdx = (m_headIdx - 1 + N) % N;
+				int newTailIdx = m_headIdx;
+				m_headIdx = (m_headIdx + 1) % N;
+
+				m_trajStates[newTailIdx] = stNuevo;
+				update_Hermitte_Patch_EBO(m_orbitVAO, oldTailIdx, m_trajStates[oldTailIdx], m_trajStates[newTailIdx], TRAJ_SUBSTEPS);
+			}
+		}
+		// 3. Retroces cap al passat en finestra lliscant: actualitzar nomes el nou tram inicial
+		else if (diff <= -TRAJ_DT_SEC)
+		{
+			for (int step = 0; step < steps; ++step)
+			{
+				double prevTime = m_lastOrbit - TRAJ_DT_SEC;
+				double pastEdgeTime = prevTime - TRAJ_SPAN_SEC;
+
+				CState3D stPasado = getCBstate(m_id, globalSystemOrigin, pastEdgeTime);
+				if (esEstadoValido(stPasado))
+				{
+					mulState(stPasado, KM_TO_AU);
+					stPasado.vx *= TRAJ_DT_SEC;
+					stPasado.vy *= TRAJ_DT_SEC;
+					stPasado.vz *= TRAJ_DT_SEC;
+				}
+				else
+				{
+					stPasado = m_trajStates[m_headIdx];
+					stPasado.vx = stPasado.vy = stPasado.vz = 0.0;
+				}
+
+				m_lastOrbit = prevTime;
+
+				int oldHeadIdx = m_headIdx;
+				int newHeadIdx = (m_headIdx - 1 + N) % N;
+				m_headIdx = newHeadIdx;
+
+				m_trajStates[newHeadIdx] = stPasado;
+				update_Hermitte_Patch_EBO(m_orbitVAO, newHeadIdx, m_trajStates[newHeadIdx], m_trajStates[oldHeadIdx], TRAJ_SUBSTEPS);
+			}
+		}
+	}
+	else if (m_orbitVAO.vaoId != 0)
+	{
+		freeOrbitVAO();
+		m_trajStates.clear();
 	}
 
 	for (Object* son : m_sons)
@@ -574,8 +673,47 @@ void ModelReal::drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPa
 	const CacheUniformsShader* cache = ctx.cacheActual();
 	if (!cache) return;
 
-	// Orientacio: l'antena del model apunta a +Y (eix de la parabolica). Construim una base
-	// on +Y del model = direccio cap a la Terra, i +Z del model queda el mes amunt possible (eix Z del mon)
+	// 1. DIBUIXAR TRAJECTORIA (ultims 2 anys fins avui, saltant el patch de costura del ring buffer)
+	if (ctx.mostrarOrbites && m_orbitVAO.vaoId != 0 && m_orbitVAO.nIndices > 0)
+	{
+		glm::mat4 matriuOrb = glm::mat4(1.0f);
+		matriuOrb[3] = matriuPare[3];
+
+		if (cache->locTextur != -1)            glUniform1i(cache->locTextur, GL_FALSE);
+		if (cache->locSwMaterial != -1)        glUniform1i(cache->locSwMaterial, GL_FALSE);
+		if (cache->locSwIntensity != -1)       glUniform4i(cache->locSwIntensity, GL_TRUE, GL_FALSE, GL_FALSE, GL_FALSE);
+		if (cache->locUseNormalMatrixPV != -1) glUniform1i(cache->locUseNormalMatrixPV, GL_FALSE);
+		if (cache->locModelMatrix != -1)       glUniformMatrix4fv(cache->locModelMatrix, 1, GL_FALSE, &matriuOrb[0][0]);
+
+		glBindVertexArray(m_orbitVAO.vaoId);
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_orbitVAO.eboId);
+
+		int N = N_TRAJ_STATES;
+		int idxPerPatch = m_orbitVAO.nIndices / N;
+		int seamPatch = (m_headIdx - 1 + N) % N; // Patch de costura entre el final i l'inici: NO es dibuixa
+
+		// Tram A: patches [0 .. seamPatch - 1]
+		if (seamPatch > 0)
+		{
+			GLsizei countA = seamPatch * idxPerPatch;
+			glDrawElements(GL_LINES, countA, GL_UNSIGNED_INT, (void*)0);
+		}
+
+		// Tram B: patches [seamPatch + 1 .. N - 1]
+		int patchesB = (N - 1) - seamPatch;
+		if (patchesB > 0)
+		{
+			GLsizei countB = patchesB * idxPerPatch;
+			size_t offsetBytes = static_cast<size_t>(seamPatch + 1) * idxPerPatch * sizeof(GLuint);
+			glDrawElements(GL_LINES, countB, GL_UNSIGNED_INT, reinterpret_cast<void*>(offsetBytes));
+		}
+
+		glBindVertexArray(0);
+	}
+
+	// 2. ORIENTACIO I MATRIU DE MODEL DE LA NAU
+	// L'antena del model apunta a +Y (eix de la parabolica). Construim una base on +Y del model = direccio cap a la Terra,
+	// i +Z del model queda el mes amunt possible (eix Z del mon)
 	glm::vec3 eixY = m_dirAntena;
 	glm::vec3 amunt = (fabs(eixY.z) > 0.99f) ? glm::vec3(1.0f, 0.0f, 0.0f) : glm::vec3(0.0f, 0.0f, 1.0f);
 	glm::vec3 eixX = glm::normalize(glm::cross(eixY, amunt));

@@ -205,25 +205,30 @@ glm::mat4 getCBrotMat(CelestialBodyId body, double et)
     return rotationMatrix;
 }
 
-std::vector<CState3D> getOrbitStates(CelestialBodyId body, double et, int nStates)
+std::vector<CState3D> getTrajectoryStates(CelestialBodyId body, double et, int nStates)
 {
-    CB& props = cbList[body];
     std::vector<CState3D> states;
-
-    if (props.m_orbitedObject == CB_NONE || props.m_period <= 0.0 || nStates < 2)
+    if (nStates < 2)
         return states;
 
-    double dt = props.m_period / static_cast<double>(nStates);
-    double halfPeriod = props.m_period * 0.5;
-    double time = et - halfPeriod; // Empieza medio período en el pasado
+    constexpr double TWO_YEARS_SEC = 2.0 * 365.25 * 86400.0;
+    double dt = TWO_YEARS_SEC / static_cast<double>(nStates - 1);
+    double time = et - TWO_YEARS_SEC;
 
-    states.reserve(nStates + 1);
+    states.reserve(nStates);
     for (int i = 0; i < nStates; ++i)
     {
-        CState3D state = getCBstate(body, props.m_orbitedObject, time);
+        // En el último paso forzamos 'et' exacto para evitar deriva de coma flotante
+        double tEval = (i == nStates - 1) ? et : time;
+
+        CState3D state = getCBstate(body, globalSystemOrigin, tEval);
         if (state.x == 0.0 && state.y == 0.0 && state.z == 0.0 &&
             state.vx == 0.0 && state.vy == 0.0 && state.vz == 0.0)
-            return states;
+        {
+            // Si antes de los 2 años aún no hay datos en el kernel SPICE, saltamos ese tramo
+            time += dt;
+            continue;
+        }
 
         mulState(state, KM_TO_AU);
         state.vx *= dt;
@@ -233,8 +238,55 @@ std::vector<CState3D> getOrbitStates(CelestialBodyId body, double et, int nState
         time += dt;
     }
 
-    // Cerrar la curva contra el primer estado (t - T/2)
-    states.push_back(states[0]);
+    return states;
+}
+
+std::vector<CState3D> getOrbitStates(CelestialBodyId body, double et, int nStates)
+{
+    CB& props = cbList[body];
+    std::vector<CState3D> states;
+
+    if (nStates < 2 || body == globalSystemOrigin)
+        return states;
+
+    bool isClosedOrbit = (props.m_orbitedObject != CB_NONE && props.m_period > 0.0);
+    CelestialBodyId referenceBody = isClosedOrbit ? props.m_orbitedObject : globalSystemOrigin;
+
+    constexpr double TWO_YEARS_SEC = 2.0 * 365.25 * 86400.0;
+    double span = isClosedOrbit ? props.m_period : TWO_YEARS_SEC;
+    double dt = span / static_cast<double>(isClosedOrbit ? nStates : (nStates - 1));
+    double time = isClosedOrbit ? (et - props.m_period * 0.5) : (et - TWO_YEARS_SEC);
+
+    states.reserve(isClosedOrbit ? (nStates + 1) : nStates);
+
+    for (int i = 0; i < nStates; ++i)
+    {
+        // En trayectoria abierta aseguramos que el último punto sea exactamente 'et'
+        double tEval = (!isClosedOrbit && i == nStates - 1) ? et : time;
+
+        CState3D state = getCBstate(body, referenceBody, tEval);
+        if (state.x == 0.0 && state.y == 0.0 && state.z == 0.0 &&
+            state.vx == 0.0 && state.vy == 0.0 && state.vz == 0.0)
+        {
+            if (isClosedOrbit)
+                return std::vector<CState3D>(); // Una órbita cerrada incompleta no es válida
+
+            time += dt;
+            continue; // En trayectoria abierta saltamos fechas sin datos en el kernel
+        }
+
+        mulState(state, KM_TO_AU);
+        state.vx *= dt;
+        state.vy *= dt;
+        state.vz *= dt;
+        states.push_back(state);
+        time += dt;
+    }
+
+    // Solo cerramos el bucle si es una órbita periódica
+    if (isClosedOrbit && static_cast<int>(states.size()) == nStates)
+        states.push_back(states[0]);
+
     return states;
 }
 
