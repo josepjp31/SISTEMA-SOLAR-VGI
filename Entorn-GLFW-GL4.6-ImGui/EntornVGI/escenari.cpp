@@ -1013,6 +1013,39 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 	m_objectList[CB_MOON]->m_normalMapID = GestorRecursos::ObtenirTextura2D("textures/planet/NormalTextures/NormalMapMoon.png");
 	anellSat->m_normalMapID                 = normalDefecte;
 
+	// Textures dels cossos que només existeixen a l'escena a escala real
+	if (escalaReal)
+	{
+		// Plutó
+		m_objectList[CB_PLUTO]->m_textureID     = GestorRecursos::ObtenirTextura2D("textures/planet/Pluto/2k_pluto_color_mapmosaic.jpg");
+		m_objectList[CB_CHARON]->m_textureID    = GestorRecursos::ObtenirTextura2D("textures/planet/Charon/2k_charon_newhorizons_global_mosaic_300m_jul2017_8bit.jpg");
+		// Mart
+		m_objectList[CB_PHOBOS]->m_textureID    = GestorRecursos::ObtenirTextura2D("textures/planet/Phobos/2k_phobos.jpg");
+		m_objectList[CB_DEIMOS]->m_textureID    = GestorRecursos::ObtenirTextura2D("textures/planet/Deimos/deimos.jpg");
+		// Júpiter
+		m_objectList[CB_IO]->m_textureID        = GestorRecursos::ObtenirTextura2D("textures/planet/Io/2k_io.jpg");
+		m_objectList[CB_EUROPA]->m_textureID    = GestorRecursos::ObtenirTextura2D("textures/planet/Europa/2k_europa_voyager_galileossi_global_mosaic_500m.jpg");
+		m_objectList[CB_GANYMEDE]->m_textureID  = GestorRecursos::ObtenirTextura2D("textures/planet/Ganymede/2k_gany_simp_2km.jpg");
+		m_objectList[CB_CALLISTO]->m_textureID  = GestorRecursos::ObtenirTextura2D("textures/planet/Callisto/2k_callisto_voyager_galileossi_global_mosaic_1km.jpg");
+		// Saturn
+		m_objectList[CB_MIMAS]->m_textureID     = GestorRecursos::ObtenirTextura2D("textures/planet/Mimas/2k_mimas.jpg");
+		m_objectList[CB_ENCELADUS]->m_textureID = GestorRecursos::ObtenirTextura2D("textures/planet/Enceladus/2k_enceladus.jpg");
+		m_objectList[CB_TETHYS]->m_textureID    = GestorRecursos::ObtenirTextura2D("textures/planet/Tethys/2k_tethys.jpg");
+		m_objectList[CB_DIONE]->m_textureID     = GestorRecursos::ObtenirTextura2D("textures/planet/Dione/2k_dione.jpg");
+		m_objectList[CB_RHEA]->m_textureID      = GestorRecursos::ObtenirTextura2D("textures/planet/Rhea/2k_rhea.jpg");
+		m_objectList[CB_TITAN]->m_textureID     = GestorRecursos::ObtenirTextura2D("textures/planet/Titan/2k_titan_iss_p19658_mosaic_global_4km.jpg");
+		m_objectList[CB_HYPERION]->m_textureID  = GestorRecursos::ObtenirTextura2D("textures/planet/Hyperion/hyperion.jpg");
+		m_objectList[CB_IAPETUS]->m_textureID   = GestorRecursos::ObtenirTextura2D("textures/planet/Iapetus/2k_iapetus.jpg");
+		// Urà
+		m_objectList[CB_ARIEL]->m_textureID     = GestorRecursos::ObtenirTextura2D("textures/planet/Ariel/ariel.jpg");
+		m_objectList[CB_UMBRIEL]->m_textureID   = GestorRecursos::ObtenirTextura2D("textures/planet/Umbriel/umbriel.jpg");
+		m_objectList[CB_TITANIA]->m_textureID   = GestorRecursos::ObtenirTextura2D("textures/planet/Titania/titania.jpg");
+		m_objectList[CB_OBERON]->m_textureID    = GestorRecursos::ObtenirTextura2D("textures/planet/Oberon/oberon.jpg");
+		m_objectList[CB_MIRANDA]->m_textureID   = GestorRecursos::ObtenirTextura2D("textures/planet/Miranda/miranda.jpg");
+		// Neptú
+		m_objectList[CB_TRITON]->m_textureID    = GestorRecursos::ObtenirTextura2D("textures/planet/Triton/2k_triton.jpg");
+	}
+	
 	glBindTexture(GL_TEXTURE_2D, 0);
 	m_inicialitzat = true;
 }

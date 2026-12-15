@@ -34,7 +34,31 @@ namespace
 		"textures/planet/NormalTextures/NormalMapMars.png",
 		"textures/planet/NormalTextures/NormalMapJupiter.png",
 		"textures/planet/NormalTextures/NormalMapSaturn.png",
-		"textures/planet/NormalTextures/NormalMapNeptune.png"
+		"textures/planet/NormalTextures/NormalMapNeptune.png",
+		"textures/planet/NormalTextures/NormalMapMoon.png",
+		// Cossos de l'escena a escala real
+		"textures/planet/Pluto/2k_pluto_color_mapmosaic.jpg",
+		"textures/planet/Charon/2k_charon_newhorizons_global_mosaic_300m_jul2017_8bit.jpg",
+		"textures/planet/Phobos/2k_phobos.jpg",
+		"textures/planet/Deimos/deimos.jpg",
+		"textures/planet/Io/2k_io.jpg",
+		"textures/planet/Europa/2k_europa_voyager_galileossi_global_mosaic_500m.jpg",
+		"textures/planet/Ganymede/2k_gany_simp_2km.jpg",
+		"textures/planet/Callisto/2k_callisto_voyager_galileossi_global_mosaic_1km.jpg",
+		"textures/planet/Mimas/2k_mimas.jpg",
+		"textures/planet/Enceladus/2k_enceladus.jpg",
+		"textures/planet/Tethys/2k_tethys.jpg",
+		"textures/planet/Dione/2k_dione.jpg",
+		"textures/planet/Rhea/2k_rhea.jpg",
+		"textures/planet/Titan/2k_titan_iss_p19658_mosaic_global_4km.jpg",
+		"textures/planet/Hyperion/hyperion.jpg",
+		"textures/planet/Iapetus/2k_iapetus.jpg",
+		"textures/planet/Ariel/ariel.jpg",
+		"textures/planet/Umbriel/umbriel.jpg",
+		"textures/planet/Titania/titania.jpg",
+		"textures/planet/Oberon/oberon.jpg",
+		"textures/planet/Miranda/miranda.jpg",
+		"textures/planet/Triton/2k_triton.jpg"
 	};
 
 	// Ordre estandard de cares OpenGL (+X, -X, +Y, -Y, +Z, -Z) per al Skybox
