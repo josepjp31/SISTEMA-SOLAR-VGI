@@ -94,11 +94,19 @@ struct EstatTempsSimulacio {
         dataHora.hora = ltm.tm_hour;
         dataHora.minut = ltm.tm_min;
         dataHora.segon = ltm.tm_sec;
+        acumulatSegons = 0.0;
+    }
+
+    // Fixa una data i hora concretes amb validació de calendari i reinici de l'acumulador subsegon
+    void EstablirDataHora(int any, int mes, int dia, int hora = 12, int minut = 0, int segon = 0) {
+        dataHora = { any, mes, dia, hora, minut, segon };
+        dataHora.Validar();
+        acumulatSegons = 0.0;
     }
 
     // Situa la simulació a l'època astronòmica estàndard J2000 (1 de gener de 2000 a les 12:00:00)
     void EstablirJ2000() {
-        dataHora = { 2000, 1, 1, 12, 0, 0 };
+        EstablirDataHora(2000, 1, 1, 12, 0, 0);
     }
 
     // Duplica la velocitat de simulació fins al límit superior de 50 dies/s
