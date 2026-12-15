@@ -24,7 +24,7 @@ void initCBList()
         { CB_PLUTO_BARYCENTER,        {"PLUTO BARYCENTER",        "9", false, "", CB_SUN, calcularPeriodoOrbital(CB_PLUTO_BARYCENTER, CB_SUN)} },
 
             // --- SOL Y PLANETAS ---
-        { CB_SUN,     {"SUN",     "10",  true, "IAU_SUN",     CB_NONE, calcularPeriodoOrbital(CB_SUN, CB_NONE)} },
+        { CB_SUN,     {"SUN",     "10",  true, "IAU_SUN",     CB_SOLAR_SYSTEM_BARYCENTER, calcularPeriodoOrbital(CB_SUN, CB_SOLAR_SYSTEM_BARYCENTER)} },
         { CB_MERCURY, {"MERCURY", "199", true, "IAU_MERCURY", CB_SUN, calcularPeriodoOrbital(CB_MERCURY, CB_SUN)} },
         { CB_VENUS,   {"VENUS",   "299", true, "IAU_VENUS",   CB_SUN, calcularPeriodoOrbital(CB_VENUS, CB_SUN)} },
         { CB_EARTH,   {"EARTH",   "399", true, "IAU_EARTH",   CB_SUN, calcularPeriodoOrbital(CB_EARTH, CB_SUN)} },

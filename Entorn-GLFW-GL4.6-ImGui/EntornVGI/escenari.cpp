@@ -790,6 +790,16 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 	glUniform1i(glGetUniformLocation(shader_programID, "texture0"), GLint(0));
 	glUniform1i(glGetUniformLocation(shader_programID, "flag_invert_y"), GL_TRUE);
 
+	// Assignacio d'identificadors, categories i ordre determinista als menus
+	auto configurarMetadades = [&](CelestialBodyId id, CategoriaObjecte cat, int ordre) {
+		Object* obj = obtenirObjecte(id);
+		if (obj != nullptr) {
+			obj->m_id = id;
+			obj->m_categoria = cat;
+			obj->m_ordreMenu = ordre;
+		}
+	};
+
 	// VAOs compartits (creats un sol cop entre escenaris)
 	GestorRecursos::AssegurarVAOsEscenari();
 
@@ -842,6 +852,10 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 		m_objectList[CB_TRITON] = new EsferaReal("Tritó", CB_TRITON, getCB_radii(CB_TRITON) > 0.0 ? getCB_radii(CB_TRITON) : 1.0);
 		// Plutó
 		m_objectList[CB_CHARON] = new EsferaReal("Caront", CB_CHARON, getCB_radii(CB_CHARON) > 0.0 ? getCB_radii(CB_CHARON) : 1.0);
+
+		m_objectList[CB_SOLAR_SYSTEM_BARYCENTER] = new EsferaReal("", CB_SOLAR_SYSTEM_BARYCENTER, 0.0);
+		m_objectList[CB_SOLAR_SYSTEM_BARYCENTER]->addSon(m_objectList[CB_SUN]);
+		configurarMetadades(CB_SOLAR_SYSTEM_BARYCENTER, CategoriaObjecte::ESTRELLA, 1);
 
 		// Jerarquia
 		m_objectList[CB_SUN]->addSon(m_objectList[CB_MERCURY]);
@@ -924,16 +938,6 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 
 	}
 
-
-	// Assignacio d'identificadors, categories i ordre determinista als menus
-	auto configurarMetadades = [&](CelestialBodyId id, CategoriaObjecte cat, int ordre) {
-		Object* obj = obtenirObjecte(id);
-		if (obj != nullptr) {
-			obj->m_id = id;
-			obj->m_categoria = cat;
-			obj->m_ordreMenu = ordre;
-		}
-	};
 	configurarMetadades(CB_SUN,     CategoriaObjecte::ESTRELLA,         0);
 	configurarMetadades(CB_MERCURY, CategoriaObjecte::PLANETA,          10);
 	configurarMetadades(CB_VENUS,   CategoriaObjecte::PLANETA,          20);
