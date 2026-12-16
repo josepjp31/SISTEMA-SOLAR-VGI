@@ -1213,7 +1213,7 @@ void _stdcall COBJModel::draw_TriVAO_Object_OBJ_inst(GLint k) // #~#~#~#
 	{
 		glBindVertexArray(VAOList_OBJ[k].vaoId);
 		if (VAOList_OBJ[k].nIndices > 0)
-			glDrawArraysInstanced(GL_TRIANGLES, 0, VAOList_OBJ[k].nVertexs, VAOList_OBJ[k].nInstances);
+			glDrawElementsInstanced(GL_TRIANGLES, VAOList_OBJ[k].nIndices,GL_UNSIGNED_INT, 0, VAOList_OBJ[k].nInstances);	
 		glBindVertexArray(0);
 	}
 }

@@ -1037,7 +1037,8 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 	if (escalaReal) {
 		anellSat->m_textureID = GestorRecursos::ObtenirTextura2D("Assets/rock/rock.png");
 	}
-	anellSat->m_textureID = GestorRecursos::ObtenirTextura2D("textures/planet/Saturn/2k_saturn_ring_alpha.png");
+	else
+		anellSat->m_textureID = GestorRecursos::ObtenirTextura2D("textures/planet/Saturn/2k_saturn_ring_alpha.png");
 
 	// Càrrega de mapes normals compartits (i textura plana 1x1 unica per defecte)
 	GLuint normalDefecte = GestorRecursos::ObtenirNormalMapPerDefecte();
