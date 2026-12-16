@@ -42,7 +42,7 @@ layout (location = 0) in vec3 in_Vertex; 	// Coordenades (x,y,z) posicio Vertex.
 layout (location = 1) in vec4 in_Color; 	// Coordenades (r,g,b,a) Color.
 layout (location = 2) in vec3 in_Normal; 	// Coordenades (x,y,z) Vector Normal.
 layout (location = 3) in vec2 in_TexCoord; 	// Coordenades (s,t) Coordenada textura.
-layout (location = 4) in ???? in_instanceMatrix;  //#~#~#~#
+layout (location = 4) in mat4 in_instanceMatrix;  //#~#~#~# XXX
 
 // --- L46- Variables uniform
 //uniform mat4 normalMatrix;	// “the transpose of the inverse of the ModelViewMatrix.” 
@@ -67,10 +67,10 @@ out vec2 VertexTexCoord;
 vec3 gouraudModel(inout int numMat, inout float aValue)
 {
 // --- L68- Calcul Vector Normal
-    mat4 normalMatrix = transpose(inverse(viewMatrix * modelMatrix));
+    mat4 normalMatrix = transpose(inverse(viewMatrix * modelMatrix * in_instanceMatrix)); //#~#~#~# XXX
     vec3 N = vec3(normalMatrix * vec4(in_Normal,1.0));
     N = normalize(N);
-    vec3 vertexPV = vec3(viewMatrix * in_instanceMatrix * modelMatrix * vec4(in_Vertex,1.0)); //#~#~#~#
+    vec3 vertexPV = vec3(viewMatrix * modelMatrix * in_instanceMatrix * vec4(in_Vertex,1.0)); //#~#~#~# XXX
     vec3 V = normalize(-vertexPV);
 
 // --- L75- Multiples llums
@@ -185,7 +185,7 @@ void main ()	// --- L182-
 // --- L184- Calcul Vector Normal
     
 // --- L186- Transformacio de Visualitzacio amb Matriu Projeccio (projectionMatrix), Matriu Càmera (viewMatrix) i Matriu TG (modelMatrix)
-    gl_Position = vec4(projectionMatrix * viewMatrix * modelMatrix * vec4(in_Vertex,1.0));
+    gl_Position = vec4(projectionMatrix * viewMatrix * modelMatrix * in_instanceMatrix * vec4(in_Vertex,1.0)); // #~#~#~# XXX
 
 // --- L189- Transparència
     int numMaterials = 0;		// Numero de materials actius a sw_material[].

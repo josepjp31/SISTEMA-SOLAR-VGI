@@ -116,6 +116,7 @@ GLuint instancing_programID;
 GLuint shader_programIDNormalMap;	// Shader Program que conté el Vertex i Fragment program per a normal mapping.
 Shader shaderLightingNormalMap;		// Shader que implementa els codis GLSL d'il.luminació.
 Shader shaderLighting;		// Shader que implementa els codis GLSL d'il.luminació.
+Shader shaderInstancing;
 
 // COET: Model OBJ de la nau Milano (es carrega en activar la camera Navega)
 COBJModel* ObOBJ = NULL;

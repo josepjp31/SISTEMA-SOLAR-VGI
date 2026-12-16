@@ -171,8 +171,10 @@ struct CVAO
 	GLuint vaoId;
 	GLuint vboId;
 	GLuint eboId;
+	GLuint iboId;
 	GLint nVertexs;
 	GLint nIndices;
+	GLint nInstances; //#~#~#~# Inicializar cuando se carga?
 };
 
 // --------------- VGI: INSTANCIA (TG d'instanciació d'un objecte)

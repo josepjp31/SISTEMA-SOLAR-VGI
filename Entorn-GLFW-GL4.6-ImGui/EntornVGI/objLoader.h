@@ -117,6 +117,8 @@ class OBJLOADER_CLASS_DECL COBJModel
 	void _stdcall netejaVAOList_OBJ();
 	void _stdcall netejaTextures_OBJ();
 	void _stdcall draw_TriVAO_OBJ(GLuint sh_programID);
+	void _stdcall draw_TriVAO_OBJ_inst(GLuint sh_programID);
+	void load_INSTANCES_VAO_Asteroid(GLint indexVAO, std::vector<glm::mat4>& instanceMatrix, int NUM_INSTANCIES);
 
   private:
 	void _stdcall UseMaterial_ShaderID(GLuint sh_programID, const Material& pMaterial);
@@ -143,6 +145,7 @@ class OBJLOADER_CLASS_DECL COBJModel
 	void _stdcall Set_VAOList_OBJ(GLint k, CVAO auxVAO);
 	void _stdcall deleteVAOList_OBJ(GLint k);
 	void _stdcall draw_TriVAO_Object_OBJ(GLint k);
+	void _stdcall draw_TriVAO_Object_OBJ_inst(GLint k);
 };
 
 // Returns a newly created COBJModel object.

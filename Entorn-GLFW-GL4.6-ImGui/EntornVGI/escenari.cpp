@@ -432,6 +432,35 @@ void EsferaReal::update(double tempsJ2000, const glm::mat4& matriuPare)
 		if (son) son->update(tempsJ2000, m_trMatrix);
 }
 
+void AnellReal::drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare) // #~#~#~#
+{
+	if (!m_model) return;
+	activarShaderSiCal(ctx, ctx.shaderInstID);
+
+	mat4 matrAux(1.0);
+	matrAux *= matriuPare;
+	matrAux *= m_posAnell;
+
+	if (m_textureID != 0)
+	{
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, m_textureID);
+		glUniform1i(glGetUniformLocation(ctx.shaderInstID, "textur"), GL_TRUE);
+		glUniform1i(glGetUniformLocation(ctx.shaderInstID, "texture0"), 0);
+	}
+	
+	glUniformMatrix4fv(glGetUniformLocation(ctx.shaderActualID, "modelMatrix"), 1, GL_FALSE, &matrAux[0][0]);
+
+	m_model->draw_TriVAO_OBJ_inst(ctx.shaderActualID);
+}
+
+void AnellReal::update(double tempsJ2000, const glm::mat4& matriuPare) // #~#~#~#
+{
+	m_posAnell = glm::rotate(m_posAnell, (float)glm::radians(m_velRotacio * (tempsJ2000-m_temps0)), glm::vec3(0.0f, 0.0f, 1.0f));
+	
+	m_temps0 = tempsJ2000;
+}
+
 void ModelReal::update(double tempsJ2000, const glm::mat4& matriuPare)
 {
 	CState3D s = getCBstate(m_id, globalSystemOrigin, tempsJ2000);
@@ -521,9 +550,15 @@ CVAO creaOrbita()
 	return orbitVAO;
 }
 
-void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID, bool escalaReal)//CANVI_ESCENARIS
+void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID, GLuint& shaderInstancingID, bool escalaReal)//CANVI_ESCENARIS
 {
 	if (m_inicialitzat) return;
+
+	glUseProgram(shaderInstancingID);
+	glBindAttribLocation(shaderInstancingID, 4, "in_instanceMatrix");
+	glUniform1i(glGetUniformLocation(shaderInstancingID, "texture0"), 0);
+	glUniform1i(glGetUniformLocation(shaderInstancingID, "textur"), 1);
+	GLuint vvv = glGetUniformLocation(shaderInstancingID, "texture0");
 
 	if (shaderNormalMapID != 0) {
 		glUseProgram(shaderNormalMapID);
@@ -557,7 +592,7 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 		m_objectList[CB_URANUS] = new EsferaReal("Urà", CB_URANUS, getCB_radii(CB_URANUS) > 0.0 ? getCB_radii(CB_URANUS) : 1.0);
 		m_objectList[CB_NEPTUNE] = new EsferaReal("Neptú", CB_NEPTUNE, getCB_radii(CB_NEPTUNE) > 0.0 ? getCB_radii(CB_NEPTUNE) : 1.0);
 		m_objectList[CB_MOON] = new EsferaReal("Lluna", CB_MOON, getCB_radii(CB_MOON) > 0.0 ? getCB_radii(CB_MOON) : 1.0);
-		anellSat = new AnellInt("Anells de Saturn", 66900 * KM_TO_AU, 136770 * KM_TO_AU, 26.73);
+		anellSat = new AnellReal("Anells de Saturn", (char*)"Assets/rock/rock.obj", (char*)"Assets/rock/rock.png", 66900, 136770, 26.73, 200, 0.01, 0.0000001); // #~#~#~#
 	}
 	else
 	{
@@ -630,7 +665,10 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 	m_objectList[CB_URANUS]->m_textureID  = GestorRecursos::ObtenirTextura2D("textures/planet/Uranus/2k_uranus.jpg");
 	m_objectList[CB_NEPTUNE]->m_textureID = GestorRecursos::ObtenirTextura2D("textures/planet/Neptune/2k_neptune.jpg");
 	m_objectList[CB_MOON]->m_textureID    = GestorRecursos::ObtenirTextura2D("textures/planet/Moon/2k_moon.jpg");
-	anellSat->m_textureID                 = GestorRecursos::ObtenirTextura2D("textures/planet/Saturn/2k_saturn_ring_alpha.png");
+	if (escalaReal) {
+		anellSat->m_textureID = GestorRecursos::ObtenirTextura2D("Assets/rock/rock.png");
+	}
+	anellSat->m_textureID = GestorRecursos::ObtenirTextura2D("textures/planet/Saturn/2k_saturn_ring_alpha.png");
 
 	// Càrrega de mapes normals compartits (i textura plana 1x1 unica per defecte)
 	GLuint normalDefecte = GestorRecursos::ObtenirNormalMapPerDefecte();
@@ -652,7 +690,7 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 
 // dibuixaEscenari: renderitza orbites (si mostrarOrbites es true des del menu Visualitzacio),
 // anells de Saturn i cossos celestes amb Phong i normal mapping sense consultes glGetUniform* per frame.
-void Escenari::dibuixaEscenari(GLuint sh_programID, GLuint shaderNormalMapID, glm::mat4 MatriuVista, glm::mat4 MatriuTG, bool sw_mat[5], bool mostrarOrbites, const ParametresIluminacioEscenari* ilum)
+void Escenari::dibuixaEscenari(GLuint sh_programID, GLuint shaderNormalMapID, GLuint instancing_programID, glm::mat4 MatriuVista, glm::mat4 MatriuTG, bool sw_mat[5], bool mostrarOrbites, const ParametresIluminacioEscenari* ilum)
 {
 	static CacheUniformsShader s_cachePhong;
 	static CacheUniformsShader s_cacheNormalMap;
@@ -686,6 +724,7 @@ void Escenari::dibuixaEscenari(GLuint sh_programID, GLuint shaderNormalMapID, gl
 	ContextRenderEscenari ctx;
 	ctx.shaderPhongID = sh_programID;
 	ctx.shaderNormalMapID = shaderNormalMapID;
+	ctx.shaderInstID = instancing_programID;
 	ctx.shaderActualID = shaderInicialActiu;
 	ctx.mostrarOrbites = mostrarOrbites;
 	ctx.iluminacioSolar = sw_mat[0];
