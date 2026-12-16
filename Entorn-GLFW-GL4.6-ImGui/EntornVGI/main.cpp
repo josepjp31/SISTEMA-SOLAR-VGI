@@ -1016,7 +1016,6 @@ void OnPaint(GLFWwindow* window)
 						1, GL_FALSE, &ViewMatrix[0][0]
 					);
 					glUseProgram(shader_programID);
-					//#€#€#€#
 				}
 			}
 		}
