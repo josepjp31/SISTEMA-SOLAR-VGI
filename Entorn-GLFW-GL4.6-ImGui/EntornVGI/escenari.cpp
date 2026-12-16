@@ -855,7 +855,7 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 		anellSat = new AnellReal("Anells de Saturn", (char*)"Assets/rock/rock.obj", (char*)"Assets/rock/rock.png", 66900, 136770, 26.73, 200, 0.01, 0.0000001); // #~#~#~#
 		m_objectList[CB_URANUS] = new EsferaReal("Urà", CB_URANUS, getCB_radii(CB_URANUS) > 0.0 ? getCB_radii(CB_URANUS) : 1.0);
 		m_objectList[CB_NEPTUNE] = new EsferaReal("Neptú", CB_NEPTUNE, getCB_radii(CB_NEPTUNE) > 0.0 ? getCB_radii(CB_NEPTUNE) : 1.0);
-		m_objectList[CB_PLUTO_BARYCENTER] = new EsferaReal("##something", CB_PLUTO_BARYCENTER, 0.0); //##something
+		m_objectList[CB_PLUTO_BARYCENTER] = new EsferaReal("", CB_PLUTO_BARYCENTER, 0.0);
 		m_objectList[CB_PLUTO] = new EsferaReal("Plutó", CB_PLUTO, getCB_radii(CB_PLUTO) > 0.0 ? getCB_radii(CB_PLUTO) : 1.0);
 		// --- LLUNES ---
 		m_objectList[CB_MOON] = new EsferaReal("Lluna", CB_MOON, getCB_radii(CB_MOON) > 0.0 ? getCB_radii(CB_MOON) : 1.0);
@@ -887,7 +887,7 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 		// Plutó
 		m_objectList[CB_CHARON] = new EsferaReal("Caront", CB_CHARON, getCB_radii(CB_CHARON) > 0.0 ? getCB_radii(CB_CHARON) : 1.0);
 
-		m_objectList[CB_SOLAR_SYSTEM_BARYCENTER] = new EsferaReal("##something", CB_SOLAR_SYSTEM_BARYCENTER, 0.0);//##something
+		m_objectList[CB_SOLAR_SYSTEM_BARYCENTER] = new EsferaReal("", CB_SOLAR_SYSTEM_BARYCENTER, 0.0);
 		m_objectList[CB_SOLAR_SYSTEM_BARYCENTER]->addSon(m_objectList[CB_SUN]);
 		configurarMetadades(CB_SOLAR_SYSTEM_BARYCENTER, CategoriaObjecte::ESTRELLA, 1);
 
