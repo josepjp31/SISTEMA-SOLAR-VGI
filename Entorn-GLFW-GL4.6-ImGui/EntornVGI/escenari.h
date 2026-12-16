@@ -222,16 +222,47 @@ class EsferaReal : public Object
 {
 public:
 	double& m_radiCos = m_scale;
+	std::vector<CState3D> m_orbitStates;
 	CVAO m_orbitVAO;
 
-	//EsferaInt() {}
+	int m_nOrbitStates = 0;
+	int m_subSteps = 4;
+
+	int m_headIdx = 0;
+	double m_lastOrbit = 0.0;
+
+	static int calcularNumEstadosOrbita(double periodSeconds)
+	{
+		if (periodSeconds <= 0.0)
+			return 0;
+
+		double periodDays = periodSeconds / 86400.0;
+
+		double n = 16.0 * std::pow(periodDays, 2.0 / 3.0);
+
+		if (n < 64)
+			n = 64;
+		else if (n > 4096)
+			n = 4096;
+		return n;
+	}
+
+	static int calcularSubStepsHermite(int nStates)
+	{
+		if (nStates <= 128)  return 8;
+		return 4;
+	}
+
 	EsferaReal(const std::string& nom, CelestialBodyId id, double radii = 0.0) :
-		Object(nom, radii)
+		Object(nom, radii), 
+		m_nOrbitStates(calcularNumEstadosOrbita(cbList[id].m_period)),
+		m_subSteps(calcularSubStepsHermite(m_nOrbitStates))
 	{
 		m_id = id;
 	}
 
-	~EsferaReal() {
+	void freeOrbitVAO()
+	{
 		if (m_orbitVAO.vaoId != 0)
 		{
 			glBindVertexArray(m_orbitVAO.vaoId);
@@ -247,17 +278,16 @@ public:
 			glBindVertexArray(0);
 			glDeleteVertexArrays(1, &m_orbitVAO.vaoId);
 
-			m_orbitVAO.vaoId = 0;
-			m_orbitVAO.vboId = 0;
-			m_orbitVAO.eboId = 0;
-			m_orbitVAO.nVertexs = 0;
-			m_orbitVAO.nIndices = 0;
+			m_orbitVAO = {};
 		}
+	}
+
+	~EsferaReal() {
+		freeOrbitVAO();
 	}
 
 	void drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare) override;
 	void update(double tempsJ2000, const glm::mat4& matriuPare) override;
-
 };
 // Objecte real carregat des d'un .obj (Voyager, sondes...). Posicio real amb SPICE.
 class ModelReal : public Object
@@ -269,6 +299,16 @@ public:
 	bool m_teDades = false;		// false si SPICE no te dades per a aquesta data
 	CelestialBodyId m_objectiuAntena = CB_EARTH;	// Cos cap on apunta l'antena (la Voyager real apunta a la Terra)
 	glm::vec3 m_dirAntena = glm::vec3(0.0f, 0.0f, 1.0f);	// Direccio (unitaria) de la nau cap a l'objectiu, calculada a update()
+
+	static constexpr double TRAJ_SPAN_SEC = 2.0 * 365.25 * 86400.0; // 2 años
+	static constexpr double TRAJ_DT_SEC = 3600.0;                 // 1 hora (1800.0 para 30 min)
+	static constexpr int    N_TRAJ_STATES = static_cast<int>(TRAJ_SPAN_SEC / TRAJ_DT_SEC) + 1; // 17533 puntos
+	static constexpr int    TRAJ_SUBSTEPS = 2;
+
+	CVAO m_orbitVAO = {};
+	std::vector<CState3D> m_trajStates;
+	int m_headIdx = 0;
+	double m_lastOrbit = 0.0;
 
 	ModelReal(const std::string& nom, CelestialBodyId id, const char* fitxerOBJ, glm::vec3 centre, float escala)
 		: Object(nom, escala), m_centreModel(centre), m_escalaModel(escala)
@@ -282,7 +322,22 @@ public:
 			delete m_model; m_model = nullptr;
 		}
 	}
-	~ModelReal() { delete m_model; }
+
+	~ModelReal()
+	{
+		freeOrbitVAO();
+		delete m_model;
+	}
+
+	void freeOrbitVAO()
+	{
+		if (m_orbitVAO.vaoId != 0) {
+			glDeleteVertexArrays(1, &m_orbitVAO.vaoId);
+			glDeleteBuffers(1, &m_orbitVAO.vboId);
+			glDeleteBuffers(1, &m_orbitVAO.eboId);
+			m_orbitVAO = {};
+		}
+	}
 
 	void drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare) override;
 	void update(double tempsJ2000, const glm::mat4& matriuPare) override;

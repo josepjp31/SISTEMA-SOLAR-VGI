@@ -7670,119 +7670,60 @@ CVAO load_Hermitte_Curve_EBO(int nptsCorba, CPunt3D ctr_points[MAX_PATCH_CORBA],
 	return HermitVAO;
 }
 
-CVAO load_Hermitte_Curve_EBO(int nptsCorba, std::vector<CState3D> ctr_points, float pas)
+CVAO load_Hermitte_Curve_EBO(int nptsCorba, const std::vector<CState3D>& ctr_points, int subSteps)
 {
-	if (nptsCorba < 2)
+	if (nptsCorba < 2 || subSteps < 1)
 		return CVAO();
-	CPunt3D vertexL1, vertexL2;
-	CPunt3D ctr[4];		// Punts control del patch de la corba Hermitte.
-	CColor pColor = { 0.7, 0.7, 0.7, 0.7 };	// Vector de color pel Patch
-	int patch = 0;		// Patch actual.
-	GLfloat t = 0;
-	GLint index = 0;	// Apuntador a vèrtexs per a indices.
 
-	// VAO
-	CVAO HermitVAO;
-	HermitVAO.vaoId = 0;		HermitVAO.vboId = 0;		HermitVAO.eboId = 0;
-	HermitVAO.nVertexs = 0;		HermitVAO.nIndices = 0;
+	CColor pColor = { 0.7, 0.7, 0.7, 0.7 };
+	int nPatches = nptsCorba - 1;
+	int totalVerts = 1 + nPatches * subSteps;
 
-	std::vector <double> vertices, colors;		// Definició vectors dinàmics per a vertexs i color 
-	std::vector <uint> indices;					// Vector dinàmic per a indexs EBO
-	//vertices.resize(0);		colors.resize(0);	// Reinicialitzar vectors
-	vertices.clear();			colors.clear();		indices.clear();		// Reinicialitzar vectors// Obtenir color actual definit en OpenGL amb glColor();
+	std::vector<double> vertices;
+	std::vector<double> colors;
+	std::vector<uint> indices;
 
-	// Obtenir color actual definit en OpenGL amb glColor();
-		//GLfloat cColor[4];
-		//glGetFloatv(GL_CURRENT_COLOR, cColor);
+	vertices.reserve(totalVerts * 3);
+	colors.reserve(totalVerts * 4);
+	indices.reserve(nPatches * subSteps * 2);
 
-	// Càrrega primers punts de control.
-	for (int i = 0; i < 2; i++) {
-		ctr[i].x = ctr_points[i].x;
-		ctr[i].y = ctr_points[i].y;
-		ctr[i].z = ctr_points[i].z;
-		ctr[i+2].x = ctr_points[i].vx;
-		ctr[i+2].y = ctr_points[i].vy;
-		ctr[i+2].z = ctr_points[i].vz;
-	}
+	// Vértice 0: inicio del primer patch (t = 0)
+	vertices.push_back(ctr_points[0].x);
+	vertices.push_back(ctr_points[0].y);
+	vertices.push_back(ctr_points[0].z);
+	colors.push_back(pColor.r); colors.push_back(pColor.g); colors.push_back(pColor.b); colors.push_back(pColor.a);
 
-	//glBegin(GL_LINES);
-	// Definició del primer vèrtex de la corba.
-	vertexL1 = Punt_Corba_Hermitte(t, ctr);
-	// Donar color a cada patch de la corba (passant el color pel shader)
-	//pColor = SetColorPatch(patch);
-	colors.push_back(pColor.r);		colors.push_back(pColor.g);		colors.push_back(pColor.b);	colors.push_back(pColor.a); // Vector Colors
-	//colors.push_back(cColor[0]);		colors.push_back(cColor[1]);		colors.push_back(cColor[2]);	colors.push_back(cColor[3]); // Vector Colors
-	vertices.push_back(vertexL1.x);		vertices.push_back(vertexL1.y);		vertices.push_back(vertexL1.z);	// Vector Vèrtexs
+	GLint index = 0;
+	float pas = 1.0f / static_cast<float>(subSteps);
 
-	t = t + pas;
-	while (patch <= nptsCorba - 2) {
-		if (t >= 1.0) {
-			// Dibuixa Darrera aresta del patch.(t-pas, 1.0)
-			//glVertex3f(vertexL1.x, vertexL1.y, vertexL1.z);	// Vertex 1 de la línia
-			//vertices.push_back(vertexL1.x);		vertices.push_back(vertexL1.y);		vertices.push_back(vertexL1.z);	// Vector Vèrtexs
-			// Donar color a cada patch de la corba (passant el color pel shader)
-			//pColor = SetColorPatch(patch);
-			//colors.push_back(pColor.r);		colors.push_back(pColor.g);		colors.push_back(pColor.b);	colors.push_back(pColor.a); // Vector Colors
-			indices.push_back(index);		// Vector indices Primer Vèrtex segment
+	for (int patch = 0; patch < nPatches; ++patch)
+	{
+		CPunt3D ctr[4] = {
+			{ ctr_points[patch].x,      ctr_points[patch].y,      ctr_points[patch].z },
+			{ ctr_points[patch + 1].x,  ctr_points[patch + 1].y,  ctr_points[patch + 1].z },
+			{ ctr_points[patch].vx,     ctr_points[patch].vy,     ctr_points[patch].vz },
+			{ ctr_points[patch + 1].vx, ctr_points[patch + 1].vy, ctr_points[patch + 1].vz }
+		};
 
-			vertexL2 = Punt_Corba_Hermitte(1.0, ctr);
-			//glVertex3f(vertexL2.x, vertexL2.y, vertexL2.z);	// Vertex 2 de la línia
-			vertices.push_back(vertexL2.x);		vertices.push_back(vertexL2.y);		vertices.push_back(vertexL2.z);	// Vector Vèrtexs
-			// Donar color a cada patch de la corba (passant el color pel shader)
-			//pColor = SetColorPatch(patch);
-			colors.push_back(pColor.r);		colors.push_back(pColor.g);		colors.push_back(pColor.b);	colors.push_back(pColor.a); // Vector Colors
-			//colors.push_back(cColor[0]);		colors.push_back(cColor[1]);		colors.push_back(cColor[2]);	colors.push_back(cColor[3]); // Vector Colors
+		for (int s = 1; s <= subSteps; ++s)
+		{
+			float t = (s == subSteps) ? 1.0f : (s * pas);
+			CPunt3D v = Punt_Corba_Hermitte(t, ctr);
 
-			indices.push_back(index + 1);	// Vector indices Vèrtex segment
-			index = index + 1;
+			vertices.push_back(v.x);
+			vertices.push_back(v.y);
+			vertices.push_back(v.z);
 
-			t = pas;
-			patch++;
-			if (patch <= nptsCorba - 2) {
-				for (int i = 0; i < 2; i++) {
-					ctr[i].x = ctr_points[patch + i].x;
-					ctr[i].y = ctr_points[patch + i].y;
-					ctr[i].z = ctr_points[patch + i].z;
-					ctr[i+2].x = ctr_points[patch + i].vx;
-					ctr[i+2].y = ctr_points[patch + i].vy;
-					ctr[i+2].z = ctr_points[patch + i].vz;
-				}
-			}
-		}
-		if (patch <= nptsCorba - 2) {
-			//glVertex3f(vertexL1.x, vertexL1.y, vertexL1.z);	// Vertex 1 de la línia
-			//vertices.push_back(vertexL1.x);		vertices.push_back(vertexL1.y);		vertices.push_back(vertexL1.z);	// Vector Vèrtexs
-			// Donar color a cada patch de la corba (passant el color pel shader)
-			//pColor = SetColorPatch(patch);
-			//colors.push_back(pColor.r);		colors.push_back(pColor.g);		colors.push_back(pColor.b);	colors.push_back(pColor.a); // Vector Colors
-			indices.push_back(index);		// Vector indices Primer Vèrtex segment
+			colors.push_back(pColor.r); colors.push_back(pColor.g); colors.push_back(pColor.b); colors.push_back(pColor.a);
 
-			vertexL2 = Punt_Corba_Hermitte(t, ctr);
-			//glVertex3f(vertexL2.x, vertexL2.y, vertexL2.z);	// Vertex 2 de la línia
-			vertices.push_back(vertexL2.x);		vertices.push_back(vertexL2.y);		vertices.push_back(vertexL2.z);	// Vector Vèrtexs
-			// Donar color a cada patch de la corba (passant el color pel shader)
-			//pColor = SetColorPatch(patch);
-			colors.push_back(pColor.r);		colors.push_back(pColor.g);		colors.push_back(pColor.b);	colors.push_back(pColor.a); // Vector Colors
-			//colors.push_back(cColor[0]);		colors.push_back(cColor[1]);		colors.push_back(cColor[2]);	colors.push_back(cColor[3]); // Vector Colors
-
-			indices.push_back(index + 1);	// Vector indices Vèrtex segment
-			index = index + 1;
-			//vertexL1 = vertexL2;
-			t = t + pas;
+			indices.push_back(index);
+			indices.push_back(index + 1);
+			index++;
 		}
 	}
-	//glEnd();
 
-// ----------------------- VAO
-// Creació d'un VAO, VBO i EBO per a la càrrega de la geometria. Guardar identificador VAO, VBO, EBO nVertexs i nIndices a struct CVAO.
-	HermitVAO = load_LINES_EBO(vertices, colors, indices);
-
-	return HermitVAO;
+	return load_LINES_EBO(vertices, colors, indices);
 }
-
-
-
-
 
 // draw_TFHermitte_Curve: Visualització del Triedre de Frenet de la corba de Hermitte donada per nptsCorba 
 //							punts de control definits en ctr_points i vectors tangents vec_tangent, 

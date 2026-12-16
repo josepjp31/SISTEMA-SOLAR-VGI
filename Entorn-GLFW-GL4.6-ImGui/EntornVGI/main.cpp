@@ -2308,11 +2308,11 @@ int main()
 		// Poll for and process events
 		glfwPollEvents();
 
-		// Entorn VGI.ImGui: Dibuixa menú ImGui
-		draw_Menu_ImGui();
-
 		// Crida a OnPaint() per redibuixar l'escena
 		OnPaint(window);
+
+		// Entorn VGI.ImGui: Dibuixa menú ImGui
+		draw_Menu_ImGui();
 
 		// Entorn VGI.ImGui: Capta dades del menú InGui
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

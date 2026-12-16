@@ -9,7 +9,7 @@ enum CelestialBodyId {
     CB_MERCURY = 199,
     CB_VENUS = 299,
     CB_EARTH = 399,
-    CB_MARS = 499,            //Look out for non-hundred id, these mean they are BARYCENTER id.
+    CB_MARS = 499,
     // --- OUTER PLANETS---
     CB_JUPITER = 599,
     CB_SATURN = 699,
@@ -21,16 +21,33 @@ enum CelestialBodyId {
     CB_PLUTO_BARYCENTER = 9,
     // --- SYSTEM MOONS ---
     CB_MOON = 301,       // Earth
-    //CB_PHOBOS,     // Mars
-    //CB_DEIMOS,     // Mars
-    //CB_IO,         // Jupiter
-    //CB_EUROPA,
-    //CB_GANYMEDE,
-    //CB_CALLISTO,
-    //CB_TITAN,      // Saturn
-    //CB_ENCELADUS,
-    //CB_TRITON,     // Neptune
-    CB_CHARON = 901,     // Pluto
+    // Mars
+    CB_PHOBOS = 401,
+    CB_DEIMOS = 402,
+    // Jupiter
+    CB_IO = 501,
+    CB_EUROPA = 502,
+    CB_GANYMEDE = 503,
+    CB_CALLISTO = 504,
+    // Saturn
+    CB_MIMAS = 601,
+    CB_ENCELADUS = 602,
+    CB_TETHYS = 603,
+    CB_DIONE = 604,
+    CB_RHEA = 605,
+    CB_TITAN = 606,
+    CB_HYPERION = 607,
+    CB_IAPETUS = 608,
+    // Uranus
+    CB_ARIEL = 701,
+    CB_UMBRIEL = 702,
+    CB_TITANIA = 703,
+    CB_OBERON = 704,
+    CB_MIRANDA = 705,
+    // Neptune
+    CB_TRITON = 801,
+    // Pluto
+    CB_CHARON = 901,
     //CB_NIX = 902,
     //CB_HYDRA = 903,
     //CB_KERBEROS = 904,
@@ -49,6 +66,7 @@ struct CB {
     bool m_hasRotFrame = false;
     std::string m_rotationFrame;
     CelestialBodyId m_orbitedObject;
+    double m_period;
 };
 
 const double KM_TO_AU = 1.0 / 149597870.7;
@@ -71,8 +89,10 @@ glm::mat4 getCBposMat(CelestialBodyId body, CelestialBodyId origin, double et);
 glm::mat4 getCBrotMat(CelestialBodyId body, double et);
 double getCB_radii(CelestialBodyId body);
 
+double calcularPeriodoOrbital(CelestialBodyId body, CelestialBodyId orbitedBody);
 std::vector<CState3D> getOrbitStates(CelestialBodyId body, double et, int nStates);
 
 
 void loadCspiceKernels();
 void unloadCspiceKernels();
+void initCBList();
