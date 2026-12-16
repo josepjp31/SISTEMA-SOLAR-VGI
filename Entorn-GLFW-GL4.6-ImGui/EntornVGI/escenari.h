@@ -306,8 +306,9 @@ public:
 	//mat4* m_posAsteroides; //Posicio relativa a l'anell
 	mat4 m_posAnell; //Posicio relativa al pare
 	double m_temps0;
-
-	AnellReal(const std::string& nom, char* pathOBJ, char* pathTexture, double radiInternKm, double radiExternKm, double inclinacioEix, int numAsteroides, double velRotacio, double escala) : // #~#~#~#
+	//cinturo
+	bool m_heretaRotacio;
+	AnellReal(const std::string& nom, char* pathOBJ, char* pathTexture, double radiInternKm, double radiExternKm, double inclinacioEix, int numAsteroides, double velRotacio, double escala, double gruixKm = 0.0, bool heretaRotacio = true) : // #~#~#~#
 		m_model(new COBJModel()),
 		Object(nom, radiExternKm * KM_TO_AU),
 		m_radiIntern(radiInternKm * KM_TO_AU),
@@ -317,6 +318,10 @@ public:
 		m_escala(escala),
 		m_temps0(0)
 	{
+		//cinturo
+		m_heretaRotacio = heretaRotacio;
+		m_mostrarEtiqueta = false;
+
 		m_enfocable = false;
 		m_posAnell = mat4(1.0);
 		m_posAsteroides.resize(m_numAsteroides, mat4(1.0));
@@ -348,8 +353,10 @@ public:
 			radi *= KM_TO_AU;
 
 			m_posAsteroides[i] = glm::rotate(m_posAsteroides[i], glm::radians(translacio), glm::vec3(0.0f, 0.0f, 1.0f));
-			m_posAsteroides[i] = glm::translate(m_posAsteroides[i], glm::vec3(radi, 0.0f, 0.0f));
-			m_posAsteroides[i] = glm::rotate(m_posAsteroides[i], glm::radians(rotacioBeta), glm::vec3(0.0f, 1.0f, 0.0f));
+			std::default_random_engine generator_z(rd());
+			std::uniform_real_distribution<double> distr_z(-1.0, 1.0);
+			float z = static_cast<float>(distr_z(generator_z) * gruixKm * KM_TO_AU);
+			m_posAsteroides[i] = glm::translate(m_posAsteroides[i], glm::vec3(radi, 0.0f, z));			m_posAsteroides[i] = glm::rotate(m_posAsteroides[i], glm::radians(rotacioBeta), glm::vec3(0.0f, 1.0f, 0.0f));
 			m_posAsteroides[i] = glm::rotate(m_posAsteroides[i], glm::radians(rotacioAlpha), glm::vec3(1.0f, 0.0f, 0.0f));
 			m_posAsteroides[i] = glm::scale(m_posAsteroides[i], glm::vec3(escala));
 		}

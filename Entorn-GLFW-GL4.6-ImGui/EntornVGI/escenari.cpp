@@ -552,7 +552,8 @@ void AnellReal::drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPa
 	activarShaderSiCal(ctx, ctx.shaderInstID);
 
 	mat4 matrAux(1.0);
-	matrAux *= matriuPare;
+	if (m_heretaRotacio) matrAux = matriuPare;
+	else matrAux[3] = matriuPare[3];
 	matrAux *= m_posAnell;
 
 	if (m_textureID != 0)
@@ -843,16 +844,19 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 	const double x = 360.0 / 86400; // 360 graus / dies_orbita -> velocitat en graus/dia (1s simulat = 1 dia)
 	const double factorRotacio = 1.0 / 86400;
 	Object* anellSat = nullptr;
+	const double UA_KM = 149597870.7;
 	if (escalaReal) {
 		m_objectList[CB_SUN] = new EsferaReal("Sol", CB_SUN, getCB_radii(CB_SUN) > 0.0 ? getCB_radii(CB_SUN) : 1.0);
 		m_objectList[CB_SUN]->m_sw_mat[0] = true;	// El Sol emet llum propia (si no, surt negre)
+		// radios interior y exterior, inclinación y número de rocas, grados/s y escala, grosor y sin rotación del Sol
+		Object* cinturo = new AnellReal("Cinturo d'asteroides", (char*)"Assets/rock/rock.obj", (char*)"Assets/rock/rock.png", 2.1 * UA_KM, 3.3 * UA_KM,  0.0, 5000,2.5e-6, 0.002,0.1 * UA_KM, false);         
 		m_objectList[CB_MERCURY] = new EsferaReal("Mercuri", CB_MERCURY, getCB_radii(CB_MERCURY) > 0.0 ? getCB_radii(CB_MERCURY) : 1.0);
 		m_objectList[CB_VENUS] = new EsferaReal("Venus", CB_VENUS, getCB_radii(CB_VENUS) > 0.0 ? getCB_radii(CB_VENUS) : 1.0);
 		m_objectList[CB_EARTH] = new EsferaReal("Terra", CB_EARTH, getCB_radii(CB_EARTH) > 0.0 ? getCB_radii(CB_EARTH) : 1.0);
 		m_objectList[CB_MARS] = new EsferaReal("Mart", CB_MARS, getCB_radii(CB_MARS) > 0.0 ? getCB_radii(CB_MARS) : 1.0);
 		m_objectList[CB_JUPITER] = new EsferaReal("Júpiter", CB_JUPITER, getCB_radii(CB_JUPITER) > 0.0 ? getCB_radii(CB_JUPITER) : 1.0);
 		m_objectList[CB_SATURN] = new EsferaReal("Saturn", CB_SATURN, getCB_radii(CB_SATURN) > 0.0 ? getCB_radii(CB_SATURN) : 1.0);
-		anellSat = new AnellReal("Anells de Saturn", (char*)"Assets/rock/rock.obj", (char*)"Assets/rock/rock.png", 66900, 136770, 26.73, 160, 0.01, 0.000001); // #~#~#~#
+		anellSat = new AnellReal("Anells de Saturn", (char*)"Assets/rock/rock.obj", (char*)"Assets/rock/rock.png", 66900, 136770, 26.73, 1000, 0.01, 0.000004); // #~#~#~#
 		m_objectList[CB_URANUS] = new EsferaReal("Urà", CB_URANUS, getCB_radii(CB_URANUS) > 0.0 ? getCB_radii(CB_URANUS) : 1.0);
 		m_objectList[CB_NEPTUNE] = new EsferaReal("Neptú", CB_NEPTUNE, getCB_radii(CB_NEPTUNE) > 0.0 ? getCB_radii(CB_NEPTUNE) : 1.0);
 		m_objectList[CB_PLUTO_BARYCENTER] = new EsferaReal("", CB_PLUTO_BARYCENTER, 0.0); //##something
@@ -896,6 +900,7 @@ void Escenari::creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,
 		m_objectList[CB_SUN]->addSon(m_objectList[CB_VENUS]);
 		m_objectList[CB_SUN]->addSon(m_objectList[CB_EARTH]);
 		m_objectList[CB_SUN]->addSon(m_objectList[CB_MARS]);
+		m_objectList[CB_SUN]->addSon(cinturo);
 		m_objectList[CB_SUN]->addSon(m_objectList[CB_JUPITER]);
 		m_objectList[CB_SUN]->addSon(m_objectList[CB_SATURN]);
 		m_objectList[CB_SUN]->addSon(m_objectList[CB_URANUS]);
