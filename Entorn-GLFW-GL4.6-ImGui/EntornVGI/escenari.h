@@ -225,33 +225,12 @@ class EsferaReal : public Object
 public:
 	double& m_radiCos = m_scale;
 	CVAO m_orbitVAO;
-	double m_lastOrbitUpdateTime = 0;
-	double m_orbitUpdatePeriod = 1.0;
 
 	//EsferaInt() {}
 	EsferaReal(const std::string& nom, CelestialBodyId id, double radii = 0.0) :
 		Object(nom, radii)
 	{
 		m_id = id;
-		CState3D state = getCBstate(m_id, globalSystemOrigin, 0.0);
-		double actualState[6] = { state.x, state.y, state.z, state.vx, state.vy, state.vz };
-		double GM; SpiceInt dim;
-		bool recalc = true;
-		bodvrd_c(cbList[cbList[m_id].m_orbitedObject].m_id.c_str(), "GM", 1, &dim, &GM);
-		if (failed_c())
-		{
-			reset_c();
-		}
-		double oscReturns[SPICE_OSCLTX_NELTS];
-		double period = 1.0;
-		oscltx_c(actualState, 0.0, GM, oscReturns);
-		if (failed_c())
-		{
-			reset_c();
-		}
-		else
-			period = oscReturns[10];
-		m_orbitUpdatePeriod = period / 32;
 	}
 
 	~EsferaReal() {

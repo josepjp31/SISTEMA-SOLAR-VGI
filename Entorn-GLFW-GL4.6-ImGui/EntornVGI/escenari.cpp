@@ -402,34 +402,30 @@ void EsferaReal::update(double tempsJ2000, const glm::mat4& matriuPare)
 	m_trMatrix = glm::translate(m_trMatrix, pos);
 	m_trMatrix = m_trMatrix * getCBrotMat(m_id, tempsJ2000);
 
-	if ( abs(tempsJ2000) - abs(m_lastOrbitUpdateTime) >= m_orbitUpdatePeriod)
+	std::vector<CState3D> ps;
+	ps = getOrbitStates(m_id, tempsJ2000, 20);
+	if (!ps.empty())
 	{
-		m_lastOrbitUpdateTime = tempsJ2000;
-		std::vector<CState3D> ps;
-		ps = getOrbitStates(m_id, tempsJ2000, 32);
-		if (!ps.empty())
+		if (m_orbitVAO.vaoId != 0)
 		{
-			if (m_orbitVAO.vaoId != 0)
-			{
-				glBindVertexArray(m_orbitVAO.vaoId);
-				glDisableVertexAttribArray(0);
-				glDisableVertexAttribArray(1);
-				glDisableVertexAttribArray(2);
-				glDisableVertexAttribArray(3);
-				glBindBuffer(GL_ARRAY_BUFFER, 0);
-				glDeleteBuffers(1, &m_orbitVAO.vboId);
-				glDeleteBuffers(1, &m_orbitVAO.eboId);
-				glBindVertexArray(0);
-				glDeleteVertexArrays(1, &m_orbitVAO.vaoId);
-				m_orbitVAO.vaoId = 0;
-				m_orbitVAO.vboId = 0;
-				m_orbitVAO.eboId = 0;
-				m_orbitVAO.nVertexs = 0;
-				m_orbitVAO.nIndices = 0;
-			}
-
-			m_orbitVAO = load_Hermitte_Curve_EBO(ps.size(), ps, 1.0/32.0);
+			glBindVertexArray(m_orbitVAO.vaoId);
+			glDisableVertexAttribArray(0);
+			glDisableVertexAttribArray(1);
+			glDisableVertexAttribArray(2);
+			glDisableVertexAttribArray(3);
+			glBindBuffer(GL_ARRAY_BUFFER, 0);
+			glDeleteBuffers(1, &m_orbitVAO.vboId);
+			glDeleteBuffers(1, &m_orbitVAO.eboId);
+			glBindVertexArray(0);
+			glDeleteVertexArrays(1, &m_orbitVAO.vaoId);
+			m_orbitVAO.vaoId = 0;
+			m_orbitVAO.vboId = 0;
+			m_orbitVAO.eboId = 0;
+			m_orbitVAO.nVertexs = 0;
+			m_orbitVAO.nIndices = 0;
 		}
+
+		m_orbitVAO = load_Hermitte_Curve_EBO(ps.size(), ps, 0.2f);
 	}
 
 	for (Object* son : m_sons)
