@@ -1173,6 +1173,7 @@ void _stdcall COBJModel::draw_TriVAO_OBJ(GLuint sh_programID)
 		draw_TriVAO_Object_OBJ(i);
 	}
 }
+
 bool _stdcall COBJModel::LoadNormalMap(const char* szFileName)
 {
 	if (iNormalMapID) { glDeleteTextures(1, &iNormalMapID); iNormalMapID = 0; }
@@ -1202,4 +1203,98 @@ void _stdcall COBJModel::draw_TriVAO_OBJ_NormalMap(GLuint sh_programID)
 	glActiveTexture(GL_TEXTURE1);
 	glBindTexture(GL_TEXTURE_2D, 0);
 	glActiveTexture(GL_TEXTURE0);
+}
+
+
+void _stdcall COBJModel::draw_TriVAO_Object_OBJ_inst(GLint k) // #~#~#~#
+{
+	if (k < 0 || k >= MAX_SIZE_VAOLIST) return;
+	if (VAOList_OBJ[k].vaoId != 0)
+	{
+		glBindVertexArray(VAOList_OBJ[k].vaoId);
+		if (VAOList_OBJ[k].nIndices > 0)
+			glDrawArraysInstanced(GL_TRIANGLES, 0, VAOList_OBJ[k].nVertexs, VAOList_OBJ[k].nInstances);
+		glBindVertexArray(0);
+	}
+}
+
+void _stdcall COBJModel::draw_TriVAO_OBJ_inst(GLuint sh_programID) // #~#~#~#
+{
+	updateUniformCache(sh_programID);
+
+	Material defaultMat;
+	InitDefaultMaterial(defaultMat, "default");
+
+	for (int i = 0; i < numSubmeshes; i++)
+	{
+		int matIdx = vector_Materials[i];
+		if (matIdx >= 0 && matIdx < numMaterials)
+			UseMaterial_ShaderID(sh_programID, vMaterials[matIdx]);
+		else
+			UseMaterial_ShaderID(sh_programID, defaultMat);
+
+		draw_TriVAO_Object_OBJ_inst(i);
+	}
+}
+
+void COBJModel::load_INSTANCES_VAO_Asteroid(GLint indexVAO, std::vector<glm::mat4>& instanceMatrix, int NUM_INSTANCIES) // #~#~#~#
+{
+	//GLint nInstances = nInstancesGridX * nInstancesGridY * nInstancesGridZ;
+	GLuint Mat_InstId;
+
+	// Bind our Vertex Array Object as the current used object
+	glBindVertexArray(VAOList_OBJ[indexVAO].vaoId);
+
+	// Create vertex buffer objects for 3D Model attributes in the VAO
+	glGenBuffers(1, &Mat_InstId);
+
+	// Bind our Vertex Buffer Object as the current used object
+	glBindBuffer(GL_ARRAY_BUFFER, Mat_InstId);
+	//glBufferData(GL_ARRAY_BUFFER, instanceMatrix.size() * sizeof(glm::dmat4), glm::value_ptr(instanceMatrix[0]), GL_STATIC_DRAW);
+	glBufferData(GL_ARRAY_BUFFER, NUM_INSTANCIES * sizeof(glm::mat4), &instanceMatrix[0], GL_STATIC_DRAW);
+
+
+	// First column instanceMatrix attributes
+	glEnableVertexAttribArray(4);								// Enable attribute index 4 as being used (first column glm::mat4)
+	// Specify that our column data is going into attribute index 0 and contains 4 double dvec4
+	//glVertexAttribPointer(4, 4, GL_DOUBLE, GL_FALSE, sizeof(glm::dmat4), (GLvoid*)0);
+	// Specify that our column data is going into attribute index 0 and contains 4 float vec4
+	glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(glm::mat4), (GLvoid*)0);
+
+	// Second column instanceMatrix attributes
+	glEnableVertexAttribArray(5);								// Enable attribute index 5 as being used (second column glm::mat4)
+	// Specify that our column data is going into attribute index sizeof(glm::vec4) and contains 4 double glm::dvec4
+	//glVertexAttribPointer(5, 4, GL_DOUBLE, GL_FALSE, sizeof(glm::dmat4), (GLvoid*)(sizeof(glm::dvec4)));
+	// Specify that our column data is going into attribute index sizeof(glm::vec4) and contains 4 float glm::vec4
+	glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, sizeof(glm::mat4), (GLvoid*)(sizeof(glm::vec4)));
+
+	// Third column instanceMatrix attributes
+	glEnableVertexAttribArray(6);								// Enable attribute index 6 as being used (third column glm::mat4)
+	// Specify that our column data is going into attribute index 2 * sizeof(glm::dvec4) and contains 4 double glm::dvec4
+	//glVertexAttribPointer(6, 4, GL_DOUBLE, GL_FALSE, sizeof(glm::dmat4), (GLvoid*)(2 * sizeof(glm::dvec4)));
+	// Specify that our column data is going into attribute index 2 * sizeof(glm::vec4) and contains 4 float glm::vec4
+	glVertexAttribPointer(6, 4, GL_FLOAT, GL_FALSE, sizeof(glm::mat4), (GLvoid*)(2 * sizeof(glm::vec4)));
+
+	// Fourth column instanceMatrix attributes
+	glEnableVertexAttribArray(7);								// Enable attribute index 7 as being used (fourth column glm::mat4)
+	// Specify that our column data is going into attribute index 3 * sizeof(glm::dvec4) and contains 4 float glm::dvec4
+	//glVertexAttribPointer(7, 4, GL_DOUBLE, GL_FALSE, sizeof(glm::dmat4), (GLvoid*)(3 * sizeof(glm::dvec4)));
+	// Specify that our column data is going into attribute index 3 * sizeof(glm::vec4) and contains 4 float glm::vec4
+	glVertexAttribPointer(7, 4, GL_FLOAT, GL_FALSE, sizeof(glm::mat4), (GLvoid*)(3 * sizeof(glm::vec4)));
+
+	// Assignació de les 4 columnes a la matriu a cada instància.
+	glVertexAttribDivisor(4, 1);
+	glVertexAttribDivisor(5, 1);
+	glVertexAttribDivisor(6, 1);
+	glVertexAttribDivisor(7, 1);
+
+	// Unbind the registered VBO as current VBO
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+	// Unbind VAO, to prevent bugs
+	glBindVertexArray(0);
+
+	// Actualitzar l'identificador del buffer i el nombre d'instàncies en el VAO.
+	VAOList_OBJ[indexVAO].iboId = Mat_InstId;
+	VAOList_OBJ[indexVAO].nInstances = NUM_INSTANCIES;
 }

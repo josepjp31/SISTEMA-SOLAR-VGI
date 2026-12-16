@@ -23,9 +23,10 @@ void dibuixa_SkyboxPanorama(GLuint sk_programID, GLuint panoramaTexture, char ei
 
 // Dibuixa l'escena OpenGL principal delegant el Sistema Solar a Escenari
 // (shader_programIDNormalMap: shader de normal mapping dels planetes; objecteOBJ: model de la nau Milano)
-void dibuixa_EscenaGL(GLuint sh_programID, GLuint shader_programIDNormalMap, glm::mat4 MatriuVista, glm::mat4 MatriuTG, bool sw_mat[5],
-	Escenari* escenariActual, COBJModel* objecteOBJ, bool mostrarOrbites = true, bool mostrarMilano = true,
-	const ParametresIluminacioEscenari* ilum = nullptr);
+
+void dibuixa_EscenaGL(GLuint sh_programID, GLuint shader_programIDNormalMap, GLuint instancing_programID, glm::mat4 MatriuVista, glm::mat4 MatriuTG, bool sw_mat[5],
+	Escenari* escenariActual, COBJModel* objecteOBJ, bool mostrarOrbites = true, bool mostrarMilano = true/*COET*/, const ParametresIluminacioEscenari* ilum = nullptr);
+
 //VARIABLES GLOBALS COET
 extern glm::vec3 posMilano;
 extern float angleMilano;

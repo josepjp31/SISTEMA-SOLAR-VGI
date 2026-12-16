@@ -17,11 +17,11 @@ void Iluminacio(char ilumin, bool ifix, bool ilu2sides, bool ll_amb, LLUM* lumin
 
 // ----------- Entorn VGI: PROJECCIONS
 // Entorn VGI: Projecció Perspectiva
-glm::mat4 Projeccio_Perspectiva(GLuint sh_programID, int minx, int miny, GLsizei w, GLsizei h, double zoom);
+glm::mat4 Projeccio_Perspectiva(GLuint sh_programID, GLuint instancing_programID, int minx, int miny, GLsizei w, GLsizei h, double zoom);
 
 // ----------- Entorn VGI: CÀMERES
 // Entorn VGI: Càmera Esfèrica
-glm::mat4 Vista_Esferica(GLuint sh_programID, CEsfe3D opv,char VPol,bool pant,CPunt3D tr,CPunt3D trF,
+glm::mat4 Vista_Esferica(GLuint sh_programID, GLuint instancing_programID, CEsfe3D opv,char VPol,bool pant,CPunt3D tr,CPunt3D trF,
 				 CColor col_fons,CColor col_object,char objecte,double mida,int step,
 				 bool frnt_fcs, bool oculta, bool testv, bool bck_ln, char iluminacio, bool llum_amb, LLUM* lumin, 
 				 bool ifix, bool il2sides, bool eix, CMask3D reixa, CPunt3D hreixa);

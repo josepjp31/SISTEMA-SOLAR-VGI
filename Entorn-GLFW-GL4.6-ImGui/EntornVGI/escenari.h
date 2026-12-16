@@ -7,6 +7,7 @@
 #include "CelestialBodyData.h"
 #include "GestorRecursos.h"
 #include "objLoader.h"
+#include <random>
 
 // Categoria astronomica/tecnica per agrupar l'objecte als menus i gestionar l'enfocament
 enum class CategoriaObjecte {
@@ -22,6 +23,7 @@ enum class CategoriaObjecte {
 struct ContextRenderEscenari {
 	GLuint shaderPhongID = 0;       // Shader estandard (orbites, anells, objectes sense normal map)
 	GLuint shaderNormalMapID = 0;   // Shader amb normal mapping per a superficies planetaries
+	GLuint shaderInstID = 0;		// Shader per implementar instancing #~#~#~#
 	GLuint shaderActualID = 0;      // Shader actiu en aquest moment per evitar glUseProgram redundants
 	bool mostrarOrbites = true;     // Controlat pel menu Visualitzacio
 	bool iluminacioSolar = true;    // sw_mat[0]: emissio del Sol i llum puntual #0
@@ -289,6 +291,82 @@ public:
 	void drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare) override;
 	void update(double tempsJ2000, const glm::mat4& matriuPare) override;
 };
+
+class AnellReal : public Object // #~#~#~#
+{
+public:
+	COBJModel* m_model;
+	double& m_radiExtern = m_scale;
+	double m_radiIntern;
+	double m_inclinacioEix = 0.0;
+	int m_numAsteroides;
+	double m_velRotacio;
+	double m_escala;
+	std::vector<mat4> m_posAsteroides; //Posicio relativa a l'anell
+	//mat4* m_posAsteroides; //Posicio relativa a l'anell
+	mat4 m_posAnell; //Posicio relativa al pare
+	double m_temps0;
+
+	AnellReal(const std::string& nom, char* pathOBJ, char* pathTexture, double radiInternKm, double radiExternKm, double inclinacioEix, int numAsteroides, double velRotacio, double escala) : // #~#~#~#
+		m_model(new COBJModel()),
+		Object(nom, radiExternKm * KM_TO_AU),
+		m_radiIntern(radiInternKm * KM_TO_AU),
+		m_inclinacioEix(inclinacioEix),
+		m_numAsteroides(numAsteroides),
+		m_velRotacio(velRotacio),
+		m_escala(escala),
+		m_temps0(0)
+	{
+		m_posAnell = mat4(1.0);
+		m_posAsteroides.resize(m_numAsteroides, mat4(1.0));
+		//m_posAsteroides = new mat4[numAsteroides];
+		//for (int i = 0; i < numAsteroides; i++)
+		//{
+		//	m_posAsteroides[i] = mat4(1.0);
+		//}
+
+		std::uniform_int_distribution<int> distribution(0, 3600);
+		mat4 matrAux;
+		float rotacioAlpha;
+		float rotacioBeta;
+		float translacio;
+		float radi;
+		std::random_device rd;
+		std::uniform_real_distribution<double> distr_angle(0, 360);
+		std::uniform_real_distribution<double> distr_radius(radiInternKm, radiExternKm);
+		for (int i = 0; i < m_numAsteroides; i++)
+		{
+			std::default_random_engine generator_angle1(rd());
+			rotacioAlpha = distr_angle(generator_angle1);
+			std::default_random_engine generator_angle2(rd());
+			rotacioBeta = distr_angle(generator_angle2);
+			std::default_random_engine generator_angle3(rd());
+			translacio = distr_angle(generator_angle3);
+			std::default_random_engine generator_radius(rd());
+			radi = distr_radius(generator_radius);
+			radi *= KM_TO_AU;
+
+			m_posAsteroides[i] = glm::rotate(m_posAsteroides[i], glm::radians(translacio), glm::vec3(0.0f, 0.0f, 1.0f));
+			m_posAsteroides[i] = glm::translate(m_posAsteroides[i], glm::vec3(radi, 0.0f, 0.0f));
+			m_posAsteroides[i] = glm::rotate(m_posAsteroides[i], glm::radians(rotacioBeta), glm::vec3(0.0f, 1.0f, 0.0f));
+			m_posAsteroides[i] = glm::rotate(m_posAsteroides[i], glm::radians(rotacioAlpha), glm::vec3(1.0f, 0.0f, 0.0f));
+			m_posAsteroides[i] = glm::scale(m_posAsteroides[i], glm::vec3(escala));
+		}
+		//m_textureID = loadTexture(pathTexture);
+		m_model->LoadModel(pathOBJ);
+		m_model->load_INSTANCES_VAO_Asteroid(0, m_posAsteroides, m_numAsteroides);
+	}
+
+	~AnellReal()
+	{
+		delete m_model;
+		//delete[] m_posAsteroides;
+	}
+
+	void drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare) override;
+	void update(double tempsJ2000, const glm::mat4& matriuPare) override;
+};
+
 // Objecte real carregat des d'un .obj (Voyager, sondes...). Posicio real amb SPICE.
 class ModelReal : public Object
 {
@@ -355,10 +433,10 @@ public:
 	Escenari& operator=(const Escenari&) = delete;
 
 	// Inicialitza VAO, textures i cossos del sistema solar vinculant-los als shaders actius (cridat des de la UI en triar/canviar mode)
-	void creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,bool escalaReal);//CANVI_ESCENARIS
+	void creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID, GLuint& shaderInstancingID, bool escalaReal);//CANVI_ESCENARIS
 
 	// Renderitza els cossos celestes, l'anell de Saturn i les orbites (controlades pel flag mostrarOrbites de la UI)
-	void dibuixaEscenari(GLuint sh_programID, GLuint shaderNormalMapID, glm::mat4 MatriuVista, glm::mat4 MatriuTG, bool sw_mat[5], bool mostrarOrbites = true, const ParametresIluminacioEscenari* ilum = nullptr);
+	void dibuixaEscenari(GLuint sh_programID, GLuint shaderNormalMapID, GLuint instancing_programID, glm::mat4 MatriuVista, glm::mat4 MatriuTG, bool sw_mat[5], bool mostrarOrbites = true, const ParametresIluminacioEscenari* ilum = nullptr);
 
 	// Actualitza els angles orbitals i de rotacio segons els parametres temporals d'EstatSimulacio
 	// (enPausa, direccioTemps [+1/-1], escalaReal i factorVelocitat del timelapse).
