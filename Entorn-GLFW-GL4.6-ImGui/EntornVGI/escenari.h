@@ -317,6 +317,7 @@ public:
 		m_escala(escala),
 		m_temps0(0)
 	{
+		m_enfocable = false;
 		m_posAnell = mat4(1.0);
 		m_posAsteroides.resize(m_numAsteroides, mat4(1.0));
 		//m_posAsteroides = new mat4[numAsteroides];
