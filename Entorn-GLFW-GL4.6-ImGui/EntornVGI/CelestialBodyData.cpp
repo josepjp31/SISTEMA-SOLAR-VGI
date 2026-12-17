@@ -161,7 +161,7 @@ CState3D getCBstate(CelestialBodyId body, CelestialBodyId origin, double et)
     double state[6] = {0,0,0,0,0,0}, lt;
 
     //spkezr_c(std::to_string(cbList[body].m_id).c_str(), et, "ECLIPJ2000", "NONE", std::to_string(cbList[origin].m_id).c_str(), state, &lt);
-    spkez_c(body, et, "J2000", "NONE", origin, state, &lt);
+    spkez_c(body, et, "ECLIPJ2000", "NONE", origin, state, &lt);
     if (failed_c()) {
         reset_c();
         return CState3D(state);
