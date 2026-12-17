@@ -315,7 +315,7 @@ void Iluminacio(GLint sh_programID, char ilumin, bool ifix, bool ilu2sides, bool
 // -------- Entorn VGI: PERSPECTIVA (Funcions Projeccio_Perspectiva i Vista_Esferica)
 
 // Projeccio_Perspectiva: Definició Viewport i gluPerspective
-glm::mat4 Projeccio_Perspectiva(GLuint sh_programID, int minx,int miny,GLsizei w,GLsizei h,double zoom)//ZOOM
+glm::mat4 Projeccio_Perspectiva(GLuint sh_programID, GLuint instancing_programID, int minx,int miny,GLsizei w,GLsizei h,double zoom)//ZOOM
 {
 	glm::mat4 MatriuProjeccio(1.0);
 
@@ -345,13 +345,21 @@ glm::mat4 Projeccio_Perspectiva(GLuint sh_programID, int minx,int miny,GLsizei w
 		GL_FALSE,
 		&MatriuProjeccio[0][0]
 	);
+	glUseProgram(instancing_programID);
+	glUniformMatrix4fv(
+		glGetUniformLocation(instancing_programID, "projectionMatrix"),
+		1,
+		GL_FALSE,
+		&MatriuProjeccio[0][0]
+	);
+	glUseProgram(sh_programID);
 
 	return MatriuProjeccio;
 }
 
 // Vista_Esferica: Definició gluLookAt amb possibilitat de moure el punt de vista interactivament amb el ratolí, 
 //					ilumina i dibuixa l'escena
-glm::mat4 Vista_Esferica(GLuint sh_programID,CEsfe3D opv,char VPol,bool pant,CPunt3D tr,CPunt3D trF,
+glm::mat4 Vista_Esferica(GLuint sh_programID, GLuint instancing_programID, CEsfe3D opv,char VPol,bool pant,CPunt3D tr,CPunt3D trF,
 				 CColor col_fons,CColor col_object,char objecte,double mida,int step, 
 				 bool frnt_fcs, bool oculta, bool testv, bool bck_ln, 
 				 char iluminacio, bool llum_amb, LLUM* lumi, bool ifix, bool il2sides,
@@ -412,6 +420,13 @@ glm::mat4 Vista_Esferica(GLuint sh_programID,CEsfe3D opv,char VPol,bool pant,CPu
 
 // Pas Matriu Vista a shader
    glUniformMatrix4fv(glGetUniformLocation(sh_programID, "viewMatrix"), 1, GL_FALSE, &MatriuVista[0][0]);
+   glUseProgram(instancing_programID);
+   glUniformMatrix4fv(
+	   glGetUniformLocation(instancing_programID, "viewMatrix"),
+	   1, GL_FALSE, &MatriuVista[0][0]
+   );
+   glUseProgram(sh_programID);
+   //#€#€#€#
 
 // Iluminacio fixe respecte la camara (després glLookAt)
    if (ifix) Iluminacio(sh_programID,iluminacio, ifix, il2sides, llum_amb, lumi, objecte, frnt_fcs, bck_ln, step);

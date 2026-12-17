@@ -7,6 +7,7 @@
 #include "CelestialBodyData.h"
 #include "GestorRecursos.h"
 #include "objLoader.h"
+#include <random>
 
 // Categoria astronomica/tecnica per agrupar l'objecte als menus i gestionar l'enfocament
 enum class CategoriaObjecte {
@@ -22,6 +23,7 @@ enum class CategoriaObjecte {
 struct ContextRenderEscenari {
 	GLuint shaderPhongID = 0;       // Shader estandard (orbites, anells, objectes sense normal map)
 	GLuint shaderNormalMapID = 0;   // Shader amb normal mapping per a superficies planetaries
+	GLuint shaderInstID = 0;		// Shader per implementar instancing #~#~#~#
 	GLuint shaderActualID = 0;      // Shader actiu en aquest moment per evitar glUseProgram redundants
 	bool mostrarOrbites = true;     // Controlat pel menu Visualitzacio
 	bool iluminacioSolar = true;    // sw_mat[0]: emissio del Sol i llum puntual #0
@@ -222,16 +224,47 @@ class EsferaReal : public Object
 {
 public:
 	double& m_radiCos = m_scale;
+	std::vector<CState3D> m_orbitStates;
 	CVAO m_orbitVAO;
 
-	//EsferaInt() {}
+	int m_nOrbitStates = 0;
+	int m_subSteps = 4;
+
+	int m_headIdx = 0;
+	double m_lastOrbit = 0.0;
+
+	static int calcularNumEstadosOrbita(double periodSeconds)
+	{
+		if (periodSeconds <= 0.0)
+			return 0;
+
+		double periodDays = periodSeconds / 86400.0;
+
+		double n = 16.0 * std::pow(periodDays, 2.0 / 3.0);
+
+		if (n < 64)
+			n = 64;
+		else if (n > 4096)
+			n = 4096;
+		return n;
+	}
+
+	static int calcularSubStepsHermite(int nStates)
+	{
+		if (nStates <= 128)  return 8;
+		return 4;
+	}
+
 	EsferaReal(const std::string& nom, CelestialBodyId id, double radii = 0.0) :
-		Object(nom, radii)
+		Object(nom, radii), 
+		m_nOrbitStates(calcularNumEstadosOrbita(cbList[id].m_period)),
+		m_subSteps(calcularSubStepsHermite(m_nOrbitStates))
 	{
 		m_id = id;
 	}
 
-	~EsferaReal() {
+	void freeOrbitVAO()
+	{
 		if (m_orbitVAO.vaoId != 0)
 		{
 			glBindVertexArray(m_orbitVAO.vaoId);
@@ -247,18 +280,101 @@ public:
 			glBindVertexArray(0);
 			glDeleteVertexArrays(1, &m_orbitVAO.vaoId);
 
-			m_orbitVAO.vaoId = 0;
-			m_orbitVAO.vboId = 0;
-			m_orbitVAO.eboId = 0;
-			m_orbitVAO.nVertexs = 0;
-			m_orbitVAO.nIndices = 0;
+			m_orbitVAO = {};
 		}
+	}
+
+	~EsferaReal() {
+		freeOrbitVAO();
 	}
 
 	void drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare) override;
 	void update(double tempsJ2000, const glm::mat4& matriuPare) override;
-
 };
+
+class AnellReal : public Object // #~#~#~#
+{
+public:
+	COBJModel* m_model;
+	double& m_radiExtern = m_scale;
+	double m_radiIntern;
+	double m_inclinacioEix = 0.0;
+	int m_numAsteroides;
+	double m_velRotacio;
+	double m_escala;
+	std::vector<mat4> m_posAsteroides; //Posicio relativa a l'anell
+	//mat4* m_posAsteroides; //Posicio relativa a l'anell
+	mat4 m_posAnell; //Posicio relativa al pare
+	double m_temps0;
+	//cinturo
+	bool m_heretaRotacio;
+	AnellReal(const std::string& nom, char* pathOBJ, char* pathTexture, double radiInternKm, double radiExternKm, double inclinacioEix, int numAsteroides, double velRotacio, double escala, double gruixKm = 0.0, bool heretaRotacio = true) : // #~#~#~#
+		m_model(new COBJModel()),
+		Object(nom, radiExternKm * KM_TO_AU),
+		m_radiIntern(radiInternKm * KM_TO_AU),
+		m_inclinacioEix(inclinacioEix),
+		m_numAsteroides(numAsteroides),
+		m_velRotacio(velRotacio),
+		m_escala(escala),
+		m_temps0(0)
+	{
+		//cinturo
+		m_heretaRotacio = heretaRotacio;
+		m_mostrarEtiqueta = false;
+
+		m_enfocable = false;
+		m_posAnell = mat4(1.0);
+		m_posAsteroides.resize(m_numAsteroides, mat4(1.0));
+		//m_posAsteroides = new mat4[numAsteroides];
+		//for (int i = 0; i < numAsteroides; i++)
+		//{
+		//	m_posAsteroides[i] = mat4(1.0);
+		//}
+
+		std::uniform_int_distribution<int> distribution(0, 3600);
+		mat4 matrAux;
+		float rotacioAlpha;
+		float rotacioBeta;
+		float translacio;
+		float radi;
+		std::random_device rd;
+		std::uniform_real_distribution<double> distr_angle(0, 360);
+		std::uniform_real_distribution<double> distr_radius(radiInternKm, radiExternKm);
+		for (int i = 0; i < m_numAsteroides; i++)
+		{
+			std::default_random_engine generator_angle1(rd());
+			rotacioAlpha = distr_angle(generator_angle1);
+			std::default_random_engine generator_angle2(rd());
+			rotacioBeta = distr_angle(generator_angle2);
+			std::default_random_engine generator_angle3(rd());
+			translacio = distr_angle(generator_angle3);
+			std::default_random_engine generator_radius(rd());
+			radi = distr_radius(generator_radius);
+			radi *= KM_TO_AU;
+
+			m_posAsteroides[i] = glm::rotate(m_posAsteroides[i], glm::radians(translacio), glm::vec3(0.0f, 0.0f, 1.0f));
+			std::default_random_engine generator_z(rd());
+			std::uniform_real_distribution<double> distr_z(-1.0, 1.0);
+			float z = static_cast<float>(distr_z(generator_z) * gruixKm * KM_TO_AU);
+			m_posAsteroides[i] = glm::translate(m_posAsteroides[i], glm::vec3(radi, 0.0f, z));			m_posAsteroides[i] = glm::rotate(m_posAsteroides[i], glm::radians(rotacioBeta), glm::vec3(0.0f, 1.0f, 0.0f));
+			m_posAsteroides[i] = glm::rotate(m_posAsteroides[i], glm::radians(rotacioAlpha), glm::vec3(1.0f, 0.0f, 0.0f));
+			m_posAsteroides[i] = glm::scale(m_posAsteroides[i], glm::vec3(escala));
+		}
+		//m_textureID = loadTexture(pathTexture);
+		m_model->LoadModel(pathOBJ);
+		m_model->load_INSTANCES_VAO_Asteroid(0, m_posAsteroides, m_numAsteroides);
+	}
+
+	~AnellReal()
+	{
+		delete m_model;
+		//delete[] m_posAsteroides;
+	}
+
+	void drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare) override;
+	void update(double tempsJ2000, const glm::mat4& matriuPare) override;
+};
+
 // Objecte real carregat des d'un .obj (Voyager, sondes...). Posicio real amb SPICE.
 class ModelReal : public Object
 {
@@ -269,6 +385,16 @@ public:
 	bool m_teDades = false;		// false si SPICE no te dades per a aquesta data
 	CelestialBodyId m_objectiuAntena = CB_EARTH;	// Cos cap on apunta l'antena (la Voyager real apunta a la Terra)
 	glm::vec3 m_dirAntena = glm::vec3(0.0f, 0.0f, 1.0f);	// Direccio (unitaria) de la nau cap a l'objectiu, calculada a update()
+
+	static constexpr double TRAJ_SPAN_SEC = 2.0 * 365.25 * 86400.0; // 2 años
+	static constexpr double TRAJ_DT_SEC = 3600.0;                 // 1 hora (1800.0 para 30 min)
+	static constexpr int    N_TRAJ_STATES = static_cast<int>(TRAJ_SPAN_SEC / TRAJ_DT_SEC) + 1; // 17533 puntos
+	static constexpr int    TRAJ_SUBSTEPS = 2;
+
+	CVAO m_orbitVAO = {};
+	std::vector<CState3D> m_trajStates;
+	int m_headIdx = 0;
+	double m_lastOrbit = 0.0;
 
 	ModelReal(const std::string& nom, CelestialBodyId id, const char* fitxerOBJ, glm::vec3 centre, float escala)
 		: Object(nom, escala), m_centreModel(centre), m_escalaModel(escala)
@@ -282,7 +408,22 @@ public:
 			delete m_model; m_model = nullptr;
 		}
 	}
-	~ModelReal() { delete m_model; }
+
+	~ModelReal()
+	{
+		freeOrbitVAO();
+		delete m_model;
+	}
+
+	void freeOrbitVAO()
+	{
+		if (m_orbitVAO.vaoId != 0) {
+			glDeleteVertexArrays(1, &m_orbitVAO.vaoId);
+			glDeleteBuffers(1, &m_orbitVAO.vboId);
+			glDeleteBuffers(1, &m_orbitVAO.eboId);
+			m_orbitVAO = {};
+		}
+	}
 
 	void drawObject(ContextRenderEscenari& ctx, const glm::mat4& matriuPare) override;
 	void update(double tempsJ2000, const glm::mat4& matriuPare) override;
@@ -300,10 +441,10 @@ public:
 	Escenari& operator=(const Escenari&) = delete;
 
 	// Inicialitza VAO, textures i cossos del sistema solar vinculant-los als shaders actius (cridat des de la UI en triar/canviar mode)
-	void creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID,bool escalaReal);//CANVI_ESCENARIS
+	void creaEscenari(GLuint& shader_programID, GLuint& shaderNormalMapID, GLuint& shaderInstancingID, bool escalaReal);//CANVI_ESCENARIS
 
 	// Renderitza els cossos celestes, l'anell de Saturn i les orbites (controlades pel flag mostrarOrbites de la UI)
-	void dibuixaEscenari(GLuint sh_programID, GLuint shaderNormalMapID, glm::mat4 MatriuVista, glm::mat4 MatriuTG, bool sw_mat[5], bool mostrarOrbites = true, const ParametresIluminacioEscenari* ilum = nullptr);
+	void dibuixaEscenari(GLuint sh_programID, GLuint shaderNormalMapID, GLuint instancing_programID, glm::mat4 MatriuVista, glm::mat4 MatriuTG, bool sw_mat[5], bool mostrarOrbites = true, const ParametresIluminacioEscenari* ilum = nullptr);
 
 	// Actualitza els angles orbitals i de rotacio segons els parametres temporals d'EstatSimulacio
 	// (enPausa, direccioTemps [+1/-1], escalaReal i factorVelocitat del timelapse).

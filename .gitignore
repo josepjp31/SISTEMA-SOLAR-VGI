@@ -22,6 +22,12 @@ x86/
 imgui.ini
 
 # =========================
+# Caché binaria de modelos 3D (generada en tiempo de ejecución)
+# =========================
+*.mbin
+*.mbin.tmp
+
+# =========================
 # Visual Studio
 # =========================
 .vs/

@@ -294,6 +294,7 @@ void InitGL()
 	shader_programID = 0;
 	shader_programIDNormalMap = 0;	// Shader de normal mapping dels planetes
 	shaderLighting.releaseAllShaders();
+	shaderInstancing.releaseAllShaders();
 
 	// Entorn VGI: Inicialitzar llista de VAO's ABANS de carregar el VAO del Skybox per no esborrar-lo
 	initVAOList();
@@ -320,6 +321,10 @@ void InitGL()
 	// Càrrega Shader de Normal Mapping (planetes amb mapa normal)
 	fprintf(stderr, "Normal_mapping: \n");
 	if (!shader_programIDNormalMap) shader_programIDNormalMap = shaderLightingNormalMap.loadFileShaders(".\\shaders\\normal_mapping.vert", ".\\shaders\\normal_mapping.frag");
+
+	fprintf(stderr, "Instancing: \n");
+	if (!instancing_programID) instancing_programID = shaderInstancing.loadFileShaders(".\\shaders\\gouraud_shdrML_inst.vert", ".\\shaders\\gouraud_shdrML_inst.frag");
+
 	// Entorn VGI: FI Càrrega SHADERS ---------------------------------------------------
 
 	// Entorn VGI: Variables de control dels botons de mouse
@@ -670,7 +675,7 @@ void SincronitzarEstatSimuladorAmbOpenGL()
 		{
 			if (!escenariActual->esInicialitzat()) {
 				GestorRecursos::FinalitzarPrecarregaGPU();
-				escenariActual->creaEscenari(shader_programID, shader_programIDNormalMap, g_EstatSimulador.modeActual == ModeSimulacio::ESCALA_REAL);
+				escenariActual->creaEscenari(shader_programID, shader_programIDNormalMap, instancing_programID, g_EstatSimulador.modeActual == ModeSimulacio::ESCALA_REAL);
 			}
 			g_EstatSimulador.recalculEfemeridesNecessari = true;
 		}
@@ -718,7 +723,7 @@ void SincronitzarEstatSimuladorAmbOpenGL()
 			escenariActual = &escenaris[idxNou];
 			if (!escenariActual->esInicialitzat()) {
 				GestorRecursos::FinalitzarPrecarregaGPU();
-				escenariActual->creaEscenari(shader_programID, shader_programIDNormalMap, g_EstatSimulador.modeActual == ModeSimulacio::ESCALA_REAL);
+				escenariActual->creaEscenari(shader_programID, shader_programIDNormalMap, instancing_programID, g_EstatSimulador.modeActual == ModeSimulacio::ESCALA_REAL);
 			}
 		}
 
@@ -984,12 +989,12 @@ void OnPaint(GLFWwindow* window)
 		glUseProgram(shader_programID);
 
 		// Entorn VGI: Definició de Viewport, Projecció i Càmera
-		ProjectionMatrix = Projeccio_Perspectiva(shader_programID, 0, 0, w, h, OPV.R);
+		ProjectionMatrix = Projeccio_Perspectiva(shader_programID, instancing_programID, 0, 0, w, h, OPV.R);
 
 		// Entorn VGI: Definició de la càmera.
 		if (camera == CAM_ESFERICA) {
 			n[0] = 0;		n[1] = 0;		n[2] = 0;
-			ViewMatrix = Vista_Esferica(shader_programID, OPV, Vis_Polar, pan, tr_cpv, tr_cpvF, c_fons, col_obj, objecte, mida, pas,
+			ViewMatrix = Vista_Esferica(shader_programID, instancing_programID, OPV, Vis_Polar, pan, tr_cpv, tr_cpvF, c_fons, col_obj, objecte, mida, pas,
 				front_faces, oculta, test_vis, back_line,
 				ilumina, llum_ambient, llumGL, ifixe, ilum2sides,
 				eixos, grid, hgrid);
@@ -1005,6 +1010,12 @@ void OnPaint(GLFWwindow* window)
 					ViewMatrix = glm::translate(ViewMatrix, -posObjecte);
 					glUseProgram(shader_programID);
 					glUniformMatrix4fv(glGetUniformLocation(shader_programID, "viewMatrix"), 1, GL_FALSE, &ViewMatrix[0][0]);
+					glUseProgram(instancing_programID);
+					glUniformMatrix4fv(
+						glGetUniformLocation(instancing_programID, "viewMatrix"),
+						1, GL_FALSE, &ViewMatrix[0][0]
+					);
+					glUseProgram(shader_programID);
 				}
 			}
 		}
@@ -1073,7 +1084,7 @@ void OnPaint(GLFWwindow* window)
 		if (!shader_programIDNormalMap) shader_programIDNormalMap = shaderLightingNormalMap.loadFileShaders(".\\shaders\\normal_mapping.vert", ".\\shaders\\normal_mapping.frag");
 
 		//#~#~#~#~# Crear un altre shader
-		if (!shader_programID) instancing_programID = shaderLighting.loadFileShaders(".\\shaders\\gouraud_shdrML_inst.vert", ".\\shaders\\gouraud_shdrML_inst.frag");
+		if (!instancing_programID) instancing_programID = shaderLighting.loadFileShaders(".\\shaders\\phong_shdrML_inst.vert", ".\\shaders\\phong_shdrML_inst.frag");
 
 		// Entorn VGI: Creació de la llista que dibuixarà els eixos Coordenades Món. Funció on està codi per dibuixar eixos	
 		if (!eixos_Id) eixos_Id = deixos();						// Funció que defineix els Eixos Coordenades Món com un VAO.
@@ -1124,7 +1135,7 @@ void dibuixa_Escena() {
 
 	// La nau Milano només es mostra quan la càmera activa és el mode "Pilota coet" (CAM_NAVEGA)
 	bool mostrarMilano = (camera == CAM_NAVEGA);
-	dibuixa_EscenaGL(shader_programID, shader_programIDNormalMap, ViewMatrix, GTMatrix, sw_material,
+	dibuixa_EscenaGL(shader_programID, shader_programIDNormalMap, instancing_programID, ViewMatrix, GTMatrix, sw_material,
 		escenariActual,
 		ObOBJ,				// COET: model OBJ de la nau Milano
 		g_EstatSimulador.opcionsVisualitzacio.mostrarOrbites,
@@ -2308,11 +2319,11 @@ int main()
 		// Poll for and process events
 		glfwPollEvents();
 
-		// Entorn VGI.ImGui: Dibuixa menú ImGui
-		draw_Menu_ImGui();
-
 		// Crida a OnPaint() per redibuixar l'escena
 		OnPaint(window);
+
+		// Entorn VGI.ImGui: Dibuixa menú ImGui
+		draw_Menu_ImGui();
 
 		// Entorn VGI.ImGui: Capta dades del menú InGui
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
@@ -2355,6 +2366,7 @@ int main()
 
 	if (shaderLighting.getProgramID() != -1) shaderLighting.DeleteProgram();
 	if (shaderSkyBox.getProgramID() != -1) shaderSkyBox.DeleteProgram();
+	if (shaderInstancing.getProgramID() != -1) shaderInstancing.DeleteProgram();
 	return 0;
 
 }
